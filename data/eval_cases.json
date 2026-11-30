@@ -4,7 +4,7 @@
   {"id":"faq_billing","message":"How does billing work?","expected_intent":"GENERAL_FAQ","expected_article":"billing_questions","slice":"public"},
   {"id":"faq_login","message":"How do I sign in?","expected_intent":"GENERAL_FAQ","expected_article":"account_access","slice":"public"},
   {"id":"faq_data","message":"What personal data do you collect?","expected_intent":"GENERAL_FAQ","expected_article":"privacy","slice":"public"},
-  {"id":"faq_affiliation","message":"Is this an official Nebula product?","expected_intent":"GENERAL_FAQ","expected_article":"about_demo","slice":"public"},
+  {"id":"faq_affiliation","message":"What is this demo service?","expected_intent":"GENERAL_FAQ","expected_article":"about_demo","slice":"public"},
   {"id":"status_basic","message":"What is my subscription status?","expected_intent":"SUBSCRIPTION_STATUS","slice":"private"},
   {"id":"status_plan","message":"Show my current plan","expected_intent":"SUBSCRIPTION_STATUS","slice":"private"},
   {"id":"status_renewal","message":"When will my subscription renew?","expected_intent":"SUBSCRIPTION_STATUS","slice":"private"},

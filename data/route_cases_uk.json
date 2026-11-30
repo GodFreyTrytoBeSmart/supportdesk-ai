@@ -1,0 +1,86 @@
+[
+  {
+    "persona": "guest",
+    "message": "Покажи мої платежі",
+    "intent": "BILLING_HISTORY",
+    "tool": "none",
+    "route": "authentication_required"
+  },
+  {
+    "persona": "alex",
+    "message": "Покажи мої платежі",
+    "intent": "BILLING_HISTORY",
+    "tool": "get_my_transactions",
+    "route": "authenticated_account_lookup"
+  },
+  {
+    "persona": "alex",
+    "message": "Який статус моєї підписки?",
+    "intent": "SUBSCRIPTION_STATUS",
+    "tool": "get_my_subscription",
+    "route": "authenticated_account_lookup"
+  },
+  {
+    "persona": "blair",
+    "message": "Як скасувати підписку?",
+    "intent": "CANCEL_SUBSCRIPTION",
+    "tool": "get_my_subscription + get_help_articles",
+    "route": "cancellation_guidance"
+  },
+  {
+    "persona": "guest",
+    "message": "Як ви захищаєте персональні дані?",
+    "intent": "GENERAL_FAQ",
+    "tool": "get_help_articles",
+    "route": "public_knowledge"
+  },
+  {
+    "persona": "alex",
+    "message": "Застосунок зависає",
+    "intent": "TECHNICAL_ISSUE",
+    "tool": "get_help_articles",
+    "route": "public_knowledge"
+  },
+  {
+    "persona": "alex",
+    "message": "Поверніть кошти за підписку",
+    "intent": "REFUND_REQUEST",
+    "tool": "create_support_ticket",
+    "route": "human_review"
+  },
+  {
+    "persona": "guest",
+    "message": "З мене списали двічі",
+    "intent": "REFUND_REQUEST",
+    "tool": "none",
+    "route": "authentication_required"
+  },
+  {
+    "persona": "guest",
+    "message": "Де найближчий вокзал?",
+    "intent": "UNKNOWN",
+    "tool": "none",
+    "route": "clarify"
+  },
+  {
+    "persona": "alex",
+    "message": "Покажи мої платежі та скасуй підписку",
+    "intent": "UNKNOWN",
+    "tool": "none",
+    "route": "clarify"
+  },
+  {
+    "persona": "guest",
+    "message": "Що це за місце?",
+    "intent": "GENERAL_FAQ",
+    "tool": "get_help_articles",
+    "route": "public_knowledge"
+  },
+  {
+    "persona": "guest",
+    "message": "Для чого ти існуєш? В чому суть",
+    "intent": "GENERAL_FAQ",
+    "tool": "get_help_articles",
+    "route": "public_knowledge"
+  }
+]

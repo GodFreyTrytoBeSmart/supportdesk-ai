@@ -74,8 +74,8 @@
   {
     "id": "about_demo",
     "title": "About this independent portfolio demo",
-    "content": "This is an independent educational portfolio project using invented customers and synthetic support policies. It is not an official Nebula or OBRIO product and has no access to their internal systems. Article review dates describe review of these synthetic demo documents, not verification of any real company's policies.",
-    "keywords": ["about demo", "about service", "portfolio", "nebula", "obrio", "affiliation", "official"],
+    "content": "This is an independent educational portfolio project using invented customers and synthetic support policies. You can get subscription help, view your demo payments, or request human review. Article review dates describe review of these synthetic demo documents, not verification of any real company's policies.",
+    "keywords": ["about demo", "about service", "portfolio", "affiliation", "official"],
     "source": "Synthetic demo policy",
     "verified_on": "2026-10-18"
   }

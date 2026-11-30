@@ -330,3 +330,17 @@ def test_account_lookup_cannot_replace_clear_help_request(message, expected):
     result = intelligence.classify(message)
     assert result.classification.intent == expected
     assert result.source == "policy_override"
+
+
+def test_ukrainian_provider_contract_and_server_auth():
+    def handle(request):
+        payload = json.loads(request.content)
+        system, user = payload["messages"]
+        assert "Ukrainian" in system["content"]
+        assert user["content"] == "Коли я востаннє платив?"
+        assert request.headers["Authorization"] == "Bearer server-only-key"
+        return completion(valid_classification(requires_authentication=False))
+
+    result = provider(handle).classify("Коли я востаннє платив?")
+    assert result.source == "llm"
+    assert result.classification.requires_authentication is True

@@ -20,8 +20,9 @@ from app.models import ChatRequest  # noqa: E402
 from app.service import SupportService  # noqa: E402
 
 
-def evaluate(intelligence):
-    cases = json.loads((ROOT / "data" / "route_cases.json").read_text())
+def evaluate(intelligence, *, uk=False):
+    filename = "route_cases_uk.json" if uk else "route_cases.json"
+    cases = json.loads((ROOT / "data" / filename).read_text())
     rows = []
     with TemporaryDirectory() as directory:
         db = Database(str(Path(directory) / "support.db"))
@@ -57,13 +58,18 @@ def evaluate(intelligence):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--configured-provider", action="store_true")
+    parser.add_argument("--uk", action="store_true", help="Evaluate Ukrainian support requests")
     args = parser.parse_args()
     settings = Settings.from_env() if args.configured_provider else Settings()
     if args.configured_provider and settings.llm_provider == "mock":
         parser.error("Configure a live provider before using --configured-provider.")
-    report = evaluate(Intelligence(settings))
-    print(json.dumps(report, indent=2))
+    report = evaluate(Intelligence(settings), uk=args.uk)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
     if args.configured_provider and (not report["sources"].get("llm") or report["fallbacks"]):
+        return 1
+    if args.uk and (
+        report["correct_actions"] != report["cases"] or report["correct_intents"] != report["cases"]
+    ):
         return 1
     return 0
 

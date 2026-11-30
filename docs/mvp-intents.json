@@ -122,7 +122,7 @@
     },
     {
       "id": "faq_affiliation",
-      "message": "Is this an official Nebula product?",
+      "message": "What is this demo service?",
       "expected_intent": "GENERAL_FAQ",
       "expected_article": "about_demo",
       "slice": "public",

@@ -1,6 +1,6 @@
 # Security boundaries and production gaps
 
-This is an independent educational project with invented accounts and synthetic support articles. It is not affiliated with Nebula or OBRIO. Run it locally with demo data. The persona picker is an authentication simulator: anyone who can reach it can deliberately become any seeded persona. Its purpose is to demonstrate the boundary between a validated server session and customer-scoped operations, not to protect real identities.
+This is an independent educational project with invented accounts and synthetic support articles. Run it locally with demo data. The persona picker is an authentication simulator: anyone who can reach it can deliberately become any seeded persona. Its purpose is to demonstrate the boundary between a validated server session and customer-scoped operations, not to protect real identities.
 
 ## What the implementation protects
 

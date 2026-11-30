@@ -1,10 +1,18 @@
 # SupportDesk AI
 
+## Українська версія
+
+Запитайте «Що це за місце?» або «Як скасувати підписку?». Для перегляду демоплатежів та передачі звернення оператору оберіть акаунт. Відповідь на український текст і довідкові статті відображаються українською.
+
+Для Gemini задайте `GEMINI_API_KEY` або збережіть ключ у приватному файлі `.local/gemini.key` (права 0600). Команда `scripts/gemini.sh check` перевіряє 12 українських прикладів. У звіті `llm` позначає прийняту класифікацію моделі, `mock_fallback` — резервні правила після помилки. Для демонстрації запустіть `scripts/gemini.sh demo`. Типова модель — `gemini-3.1-flash-lite`. Іншу доступну модель можна вибрати через `GEMINI_MODEL`.
+
+Без мережі той самий набір перевіряється командою `python scripts/check_routes.py --uk`. Локальний профіль Qwen запускається окремо за інструкцією попереднього випуску.
+
 **Українською:** [MVP 1.0.0-mvp.1, запуск із локальним ШІ та перевірені результати](docs/MVP_RELEASE_UK.md) · [пояснення всіх 40 основних рішень](docs/DECISIONS_UK.md).
 
 A working AI-assisted customer-support portfolio demo with authenticated account tools, reviewed synthetic help content, deterministic policy routing, and a human-review queue.
 
-**Independent educational project. Not an official Nebula or OBRIO product. All customers, transactions, and support policies are synthetic.** The public account selector is a login simulator, so run this locally and do not connect real customer data.
+**Independent educational project. All customers, transactions, and support policies are synthetic.** The public account selector is a login simulator, so run this locally and do not connect real customer data.
 
 ## Run the demonstration
 
@@ -234,7 +242,7 @@ The current synthetic evaluation has 40 English intent examples and 13 retrieval
 - Financial tools are read-only. Tickets do not execute refunds, cancel subscriptions, notify a real agent, or resolve cases.
 - SQLite, shared reviewer keys, local token storage, and process-local counters are demonstration choices. There is no production rate limiting, retention program, staff identity, backup process, or durable metrics service.
 - Ticket idempotency is per customer and event UUID, not semantic deduplication or universal exactly-once processing. A new UUID can create another ticket with the same text.
-- The classifier is English-focused and the knowledge base is small. A valid, high-confidence intent can still be wrong.
+- The classifier supports Ukrainian and English, with a small reviewed knowledge base in each language. A valid, high-confidence intent can still be wrong.
 - Model fallbacks, synthetic evaluation, and mocked provider tests do not establish real-provider availability or production readiness.
 
 Read [the decision guide](docs/DECISIONS.md) for the reason, alternative, cost, code pointers, and production changes behind each important choice. [PORTFOLIO.md](docs/PORTFOLIO.md) contains reusable project copy and interview talking points.

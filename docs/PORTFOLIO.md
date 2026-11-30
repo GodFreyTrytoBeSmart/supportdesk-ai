@@ -4,7 +4,7 @@
 
 SupportDesk AI is an independent customer-support portfolio demo built with Python, FastAPI, Streamlit, and SQLite. It combines public knowledge retrieval, session-scoped subscription and billing tools, and structured escalation to a human-review queue. A configurable OpenAI-compatible model adapter assists with classification and evidence selection; deterministic backend code controls authorization, routing, and side effects. An offline mock provider makes the full workflow reproducible without credentials.
 
-All customers, transactions, and support policies are synthetic. This project is not an official Nebula or OBRIO product and does not perform financial operations.
+All customers, transactions, and support policies are synthetic. This project does not perform financial operations.
 
 ## Resume bullets
 

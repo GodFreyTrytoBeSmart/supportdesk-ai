@@ -59,16 +59,18 @@ STOP_WORDS = {
     "with",
     "you",
     "your",
+    *"що це за ти у в для я мої як на та і до про чого мене".split(),
 }
 
 
 def _tokens(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9_]+", text.lower())) - STOP_WORDS
+    return set(re.findall(r"\w+", text.lower())) - STOP_WORDS
 
 
 class KnowledgeBase:
-    def __init__(self, path: Path | str | None = None):
-        path = Path(path) if path else Path(__file__).resolve().parents[1] / "data" / "knowledge.json"
+    def __init__(self, path: Path | str | None = None, *, language: str = "en"):
+        filename = "knowledge_uk.json" if language == "uk" else "knowledge.json"
+        path = Path(path) if path else Path(__file__).resolve().parents[1] / "data" / filename
         rows = json.loads(path.read_text(encoding="utf-8"))
         self._articles = {article.id: article for article in map(Article.model_validate, rows)}
         if len(self._articles) != len(rows):
@@ -84,9 +86,9 @@ class KnowledgeBase:
         tie breaking makes demonstration and evaluation results reproducible.
         This is lexical retrieval, not semantic or embedding-based retrieval.
         """
-        normalized = " ".join(re.findall(r"[a-z0-9_]+", query.lower()))
+        normalized = " ".join(re.findall(r"\w+", query.lower()))
         tokens = _tokens(query)
-        if not tokens or limit <= 0:
+        if limit <= 0 or not normalized:
             return []
         ranked = []
         for article in self._articles.values():
@@ -95,7 +97,7 @@ class KnowledgeBase:
             score += 2.0 * len(tokens & _tokens(article.title))
             score += 0.1 * len(tokens & _tokens(article.content))
             for keyword in article.keywords:
-                phrase = " ".join(re.findall(r"[a-z0-9_]+", keyword.lower()))
+                phrase = " ".join(re.findall(r"\w+", keyword.lower()))
                 if phrase and re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", normalized):
                     score += 4.0
             if score >= 2.0:

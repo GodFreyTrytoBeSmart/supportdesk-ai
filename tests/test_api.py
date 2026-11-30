@@ -578,3 +578,22 @@ def test_reviewer_dashboard_fails_closed_when_unconfigured(settings):
 )
 def test_chat_input_validation(client, payload):
     assert client.post("/chat", json=payload).status_code == 422
+
+
+@pytest.mark.parametrize("message", ["Що це за місце?", "Для чого ти існуєш? В чому суть"])
+def test_ukrainian_introduction_points_to_reviewed_article(client, message):
+    response = chat(client, message).json()
+    assert response["intent"] == "GENERAL_FAQ"
+    assert [s["id"] for s in response["sources"]] == ["about_demo"]
+    assert "демослужба підтримки" in response["message"]
+    assert response["data"] == {}
+    assert response["ticket"] is None
+
+
+def test_ukrainian_guest_billing_then_customer_refund(client, login):
+    result = chat(client, "Покажи мої платежі").json()
+    assert result["case_status"] == "needs_authentication"
+    assert "Оберіть демоакаунт" in result["message"]
+    result = chat(client, "З мене списали двічі", headers=login("alex")).json()
+    assert result["ticket"]["status"] == "open"
+    assert "передано оператору" in result["message"]

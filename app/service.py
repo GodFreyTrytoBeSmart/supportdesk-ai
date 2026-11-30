@@ -7,7 +7,8 @@ from app.db import Database
 from app.intelligence import ClassificationResult, Intelligence
 from app.knowledge import KnowledgeBase
 from app.models import AUTH_INTENTS, ChatRequest, ChatResponse, Classification, DebugInfo, Intent, Source
-from app.tools import SupportTools, chat_fingerprint, get_help_articles, record_response
+from app.tools import SupportTools, chat_fingerprint, record_response
+from app.uk import label, money
 
 
 class SupportService:
@@ -15,8 +16,11 @@ class SupportService:
         self.db = db
         self.intelligence = intelligence
         self.knowledge = KnowledgeBase()
+        self.uk_knowledge = KnowledgeBase(language="uk")
 
     def handle(self, request: ChatRequest, context: AuthContext) -> ChatResponse:
+        uk = bool(re.search(r"[а-яіїєґ]", request.message, re.I))
+        knowledge = self.uk_knowledge if uk else self.knowledge
         tools = SupportTools(self.db, context)
         prior = tools.get_chat_ticket(request) if context.user_id else None
         result = (
@@ -34,7 +38,7 @@ class SupportService:
             or bool(
                 re.search(
                     r"\bhuman\b|support agent|still (?:not working|broken)|already tried|unresolved"
-                    r"|can(?:not|'t) cancel|cancellation failed|no cancel button",
+                    r"|can(?:not|'t) cancel|cancellation failed|no cancel button|оператор(?:а|ом|у)?\b|не (?:можу|вдалося) скасувати",
                     request.message.lower().replace("’", "'"),
                 )
             )
@@ -50,6 +54,8 @@ class SupportService:
             case_status = "needs_authentication"
             routing = "authentication_required"
             message = "Please select a demo customer before I access private records or create a support ticket. Public help articles are available in Guest mode."
+            if uk:
+                message = "Оберіть демоакаунт у бічній панелі, щоб переглянути власні дані або передати звернення оператору."
         elif intent == Intent.REFUND_REQUEST or needs_human:
             selected_tool, routing = "create_support_ticket", "human_review"
             matches = set(re.findall(r"\btx_[a-z0-9_]{1,60}\b", request.message))
@@ -78,6 +84,18 @@ class SupportService:
                     else "No transaction is linked. A reviewer can request more details; do not send card details or passwords."
                 )
             )
+            if uk:
+                message = (
+                    f"Звернення {ticket.id} вже в черзі."
+                    if duplicate
+                    else f"Звернення {ticket.id} передано оператору."
+                )
+                message += " " + (
+                    "Операцію звірено з вашим акаунтом."
+                    if ticket.transaction_id
+                    else "Платіж до звернення не прив’язано."
+                )
+                message += " Кошти та підписка без змін."
         elif intent == Intent.SUBSCRIPTION_STATUS:
             selected_tool, routing = "get_my_subscription", "authenticated_account_lookup"
             subscription = tools.get_my_subscription()
@@ -94,6 +112,14 @@ class SupportService:
                 )
             else:
                 message = "No subscription is recorded for your account. You can request human help if this looks incorrect."
+            if uk:
+                if subscription:
+                    status = label(subscription["status"])
+                    message = f"Ваша підписка {status}. Канал покупки: {label(subscription['channel'])}."
+                    if subscription["renewal_date"]:
+                        message += f" Дата продовження: {subscription['renewal_date']}."
+                else:
+                    message = "Для цього акаунта підписку не знайдено."
         elif intent == Intent.BILLING_HISTORY:
             selected_tool, routing = "get_my_transactions", "authenticated_account_lookup"
             transactions = tools.get_my_transactions()
@@ -107,11 +133,21 @@ class SupportService:
                 if lines
                 else "There are no transactions recorded for your account."
             )
+            if uk:
+                lines = [
+                    f"{r['id']} · {money(r['amount_cents'], r['currency'])} · {label(r['status'])} · {r['created_at'][:10]}"
+                    for r in transactions
+                ]
+                message = (
+                    "Ваші платежі:\n\n" + "\n\n".join(lines)
+                    if lines
+                    else "У цьому акаунті ще немає платежів."
+                )
         elif intent == Intent.CANCEL_SUBSCRIPTION:
             routing = "cancellation_guidance"
             selected_tool = "get_help_articles"
             subscription = tools.get_my_subscription() if context.user_id else None
-            article = self.knowledge.get(f"cancel_{subscription['channel']}") if subscription else None
+            article = knowledge.get(f"cancel_{subscription['channel']}") if subscription else None
             if context.user_id and (not subscription or not article):
                 requires_auth = True
                 ticket, duplicate = tools.create_support_ticket(
@@ -145,7 +181,7 @@ class SupportService:
                     message = "Your demo subscription is already marked canceled. " + message
             else:
                 articles = [
-                    self.knowledge.get(article_id)
+                    knowledge.get(article_id)
                     for article_id in ("cancel_web", "cancel_app_store", "cancel_google_play")
                 ]
                 articles = [article for article in articles if article]
@@ -154,21 +190,39 @@ class SupportService:
                     "or use the matching instructions below. If you cannot identify the channel or these steps fail, request human help.\n\n"
                     + "\n\n".join(f"{article.title}: {article.content}" for article in articles)
                 )
+            if uk:
+                if ticket:
+                    message = f"Канал покупки не підтверджено. Звернення {ticket.id} передано оператору."
+                else:
+                    message = "\n\n".join(f"{article.title}: {article.content}" for article in articles)
+                    if subscription and subscription["status"] == "canceled":
+                        message = "Підписку вже скасовано. " + message
         elif intent in {Intent.GENERAL_FAQ, Intent.TECHNICAL_ISSUE}:
             selected_tool, routing = "get_help_articles", "public_knowledge"
-            articles = get_help_articles(request.message)
+            articles = knowledge.search(request.message)
             message, articles, answer_fallback = self.intelligence.public_answer(request.message, articles)
             fallback = fallback or answer_fallback
             if not articles:
                 case_status, routing = "needs_clarification", "no_supported_answer"
+                if uk:
+                    message = (
+                        "Не знайшов перевіреної інструкції. Уточніть питання або зверніться до оператора."
+                    )
             if intent == Intent.TECHNICAL_ISSUE:
-                message += "\n\nIf this remains unresolved, select a demo customer and request human help."
+                message += (
+                    "\n\nЯкщо проблема повторюється, зверніться до оператора."
+                    if uk
+                    else "\n\nIf this remains unresolved, select a demo customer and request human help."
+                )
         else:
             case_status = "needs_clarification"
             message = (
                 "I can help with public FAQs, subscription status, billing history, cancellation instructions, refunds, or technical issues. "
                 "Please choose one topic or request human help. Multiple account requests are handled one at a time."
             )
+
+            if uk:
+                message = "Уточніть, будь ласка, що вас цікавить: підписка, платежі, скасування чи технічна допомога?"
 
         # No generated model text can set ticket status or claim delivery/resolution.
         response_id, receipt = record_response(self.db, context)

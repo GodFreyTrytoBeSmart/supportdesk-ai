@@ -11,12 +11,14 @@ from uuid import uuid4
 
 import streamlit as st
 
+from app.uk import label, money
+
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
 PERSONAS = {
-    "guest": "Guest · public help only",
-    "alex": "Alex · demo customer",
-    "blair": "Blair · demo customer",
-    "casey": "Casey · demo customer",
+    "guest": "Гість · публічна довідка",
+    "alex": "Алекс · демоакаунт",
+    "blair": "Блер · демоакаунт",
+    "casey": "Кейсі · демоакаунт",
 }
 PRIVATE_DEFAULTS = {
     "messages": [],
@@ -63,28 +65,24 @@ def api(
         return result
     except HTTPError as exc:
         if exc.code == 401:
-            message = "Your demo session has expired. Start a fresh session to continue."
+            message = "Термін сесії минув. Розпочніть нову сесію."
         elif exc.code == 403:
-            message = "This session is not allowed to access that information."
+            message = "Ці дані недоступні для поточної сесії."
         elif exc.code == 404:
-            message = (
-                "That record was not found for this account. Check the transaction ID if you supplied one."
-            )
+            message = "У цьому акаунті запису не знайдено. Перевірте номер операції."
         elif exc.code == 409:
-            message = "This submission conflicts with a previous event. Submit a new message if the details have changed."
+            message = "Дані змінилися. Надішліть оновлене звернення окремим повідомленням."
         elif exc.code == 422:
-            message = "The request could not be validated. Check the message and optional transaction ID."
+            message = "Перевірте текст повідомлення та номер операції."
         elif exc.code == 429:
-            message = "The service is busy. Wait briefly, then use Retry."
+            message = "Сервіс перевантажений. Зачекайте й натисніть «Повторити»."
         else:
-            message = "The support service could not complete the request. You can retry safely."
+            message = "Не вдалося обробити запит. Можна повторити спробу."
         raise ApiError(message, exc.code) from exc
     except (URLError, TimeoutError, OSError) as exc:
-        raise ApiError(
-            "The support service is unavailable. Check that the backend is running, then retry."
-        ) from exc
+        raise ApiError("Сервіс підтримки недоступний. Перевірте запуск сервера та повторіть спробу.") from exc
     except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
-        raise ApiError("The support service returned an unreadable response. Please retry.") from exc
+        raise ApiError("Не вдалося прочитати відповідь сервера. Повторіть спробу.") from exc
 
 
 def initialize() -> None:
@@ -141,7 +139,7 @@ def start_session() -> None:
     result = api("POST", "/demo/sessions", {"persona": st.session_state.persona_choice})
     token = result.get("access_token")
     if not isinstance(token, str) or not token:
-        raise ApiError("The support service did not return a valid demo session. Please retry.")
+        raise ApiError("Не вдалося відкрити демосесію. Повторіть спробу.")
     st.session_state.session_token = token
     st.session_state.customer = result.get("customer")
     st.session_state.session_expired = False
@@ -152,7 +150,7 @@ def expire_session() -> None:
     clear_private_state()
     st.session_state.session_token = None
     st.session_state.session_expired = True
-    st.session_state.session_notice = "Your demo session expired. Private information has been cleared."
+    st.session_state.session_notice = "Термін сесії минув. Приватні дані прибрано з екрана."
 
 
 def load_account() -> None:
@@ -173,7 +171,7 @@ def send_event(event: dict[str, Any]) -> None:
         result = api("POST", "/chat", event["payload"], token=st.session_state.session_token)
         required = {"response_id", "receipt_token", "message", "intent", "debug"}
         if not required.issubset(result):
-            raise ApiError("The support service returned an incomplete response. Please retry.")
+            raise ApiError("Сервер повернув неповну відповідь. Повторіть спробу.")
         event["response"] = result
         event["error"] = None
         event["delivered"] = False
@@ -185,30 +183,26 @@ def send_event(event: dict[str, Any]) -> None:
             event["error"] = str(exc)
 
 
-def money(amount_cents: int, currency: str) -> str:
-    return f"{amount_cents / 100:,.2f} {currency}"
-
-
 def draw_account() -> None:
     customer = st.session_state.customer
-    st.subheader("Your demo account")
+    st.subheader("Ваш демоакаунт")
     if not customer:
-        st.info("Guest access includes public help. Select a demo customer to view account information.")
+        st.info("Гостям доступна довідка. Для перегляду платежів або підписки оберіть демоакаунт.")
         return
     st.write(f"**{customer.get('name', 'Demo customer')}**")
     subscription = st.session_state.subscription
     if not subscription:
-        st.caption("No subscription is currently available for this account.")
+        st.caption("Підписку для цього акаунта не знайдено.")
     else:
         st.write(
-            f"**{subscription.get('plan', 'Subscription')}** · {subscription.get('status', 'Unknown status')}"
+            f"**{label(subscription.get('plan', 'Підписка'))}** · {label(subscription.get('status', 'Статус невідомий'))}"
         )
-        st.caption(f"Purchased through {str(subscription.get('channel', '')).replace('_', ' ')}")
+        st.caption(f"Канал покупки: {label(subscription.get('channel', ''))}")
         if subscription.get("amount_cents") is not None:
             st.write(money(subscription["amount_cents"], subscription.get("currency", "")))
         if subscription.get("renewal_date"):
-            st.caption(f"Renewal date: {subscription['renewal_date']}")
-    if st.button("Refresh account", use_container_width=True):
+            st.caption(f"Дата продовження: {subscription['renewal_date']}")
+    if st.button("Оновити дані", use_container_width=True):
         st.session_state.account_loaded = False
         st.rerun()
 
@@ -216,17 +210,17 @@ def draw_account() -> None:
 def draw_tickets() -> None:
     if not st.session_state.customer:
         return
-    with st.expander(f"Your support tickets · {len(st.session_state.tickets)}"):
+    with st.expander(f"Ваші звернення · {len(st.session_state.tickets)}"):
         if not st.session_state.tickets:
-            st.caption("No support tickets yet. Refund requests and financial disputes go to human review.")
+            st.caption("Звернень поки немає. Повернення коштів і спірні платежі розглядає оператор.")
         for ticket in st.session_state.tickets:
-            st.markdown(f"**{ticket.get('id', 'Ticket')}** · {ticket.get('status', 'open')}")
+            st.markdown(f"**{ticket.get('id', 'Ticket')}** · {label(ticket.get('status', 'open'))}")
             st.write(ticket.get("description", ""))
-            st.caption(f"{ticket.get('category', '')} · {ticket.get('created_at', '')}")
+            st.caption(f"{label(ticket.get('category', ''))} · {ticket.get('created_at', '')}")
             if ticket.get("transaction_id"):
-                st.caption(f"Linked transaction: {ticket['transaction_id']}")
+                st.caption(f"Пов’язана операція: {ticket['transaction_id']}")
             if ticket.get("escalation_reason"):
-                st.caption(f"Human review: {ticket['escalation_reason']}")
+                st.caption(f"Розгляд оператором: {label(ticket['escalation_reason'])}")
             st.divider()
 
 
@@ -236,8 +230,8 @@ def draw_event(event: dict[str, Any]) -> None:
     if event.get("error"):
         with st.chat_message("assistant"):
             st.warning(event["error"])
-            if st.button("Retry this message", key=f"retry_{event['id']}"):
-                with st.spinner("Retrying the same submission…"):
+            if st.button("Повторити надсилання", key=f"retry_{event['id']}"):
+                with st.spinner("Повторно надсилаємо звернення…"):
                     send_event(event)
                 st.rerun()
         return
@@ -247,21 +241,19 @@ def draw_event(event: dict[str, Any]) -> None:
     with st.chat_message("assistant"):
         st.write(result["message"])
         if result.get("ticket"):
-            st.success(f"Sent for human review · Ticket {result['ticket']['id']}")
-            st.caption(
-                "A ticket records the request. It does not approve a refund or mean a human has answered."
-            )
+            st.success(f"Передано оператору · Звернення {result['ticket']['id']}")
+            st.caption("Заявку зареєстровано. Рішення щодо повернення коштів ухвалює оператор.")
         if result.get("sources"):
             st.caption(
-                "Knowledge used: "
-                + " · ".join(source.get("title", "Help article") for source in result["sources"])
+                "Джерела: "
+                + " · ".join(source.get("title", "Довідкова стаття") for source in result["sources"])
             )
         if event.get("delivered"):
-            st.caption("✓ Receipt acknowledged · this does not mark the case resolved")
+            st.caption("✓ Ви підтвердили отримання відповіді. Статус звернення не змінився.")
         elif st.button(
-            "Mark as received",
+            "Підтвердити отримання",
             key=f"ack_{event['id']}",
-            help="Confirm receipt after reading this response; this does not resolve your case.",
+            help="Позначте відповідь як прочитану. Звернення залишиться відкритим.",
         ):
             try:
                 ack = api(
@@ -271,7 +263,7 @@ def draw_event(event: dict[str, Any]) -> None:
                     token=st.session_state.session_token,
                 )
                 if ack.get("delivery_status") != "delivered":
-                    raise ApiError("The receipt was not confirmed. Please try again.")
+                    raise ApiError("Не вдалося підтвердити отримання. Повторіть спробу.")
                 event["delivered"] = True
                 st.rerun()
             except ApiError as exc:
@@ -280,8 +272,8 @@ def draw_event(event: dict[str, Any]) -> None:
                     st.rerun()
                 st.warning(str(exc))
         if result.get("debug", {}).get("fallback_reason"):
-            st.caption("A model step used the rule-based fallback for this answer.")
-        with st.expander("How this answer was handled"):
+            st.caption("Під час обробки замість моделі спрацювали резервні правила.")
+        with st.expander("Як оброблено звернення"):
             debug = result.get("debug", {})
             st.json(
                 {
@@ -302,33 +294,33 @@ def draw_event(event: dict[str, Any]) -> None:
                 }
             )
             st.caption(
-                "Confidence is a routing hint, not a calibrated probability. Tokens and private record payloads are excluded from this panel."
+                "Оцінка впевненості допомагає обрати маршрут. Ключі доступу та вміст приватних записів тут приховані."
             )
 
 
 def main() -> None:
-    st.set_page_config(page_title="SupportDesk AI · Portfolio Demo", page_icon="💬", layout="centered")
+    st.set_page_config(page_title="SupportDesk AI · Підтримка", page_icon="💬", layout="centered")
     initialize()
     st.title("SupportDesk AI")
-    st.caption("Clear answers. Account-aware help. Human review when it matters.")
+    st.caption("Допомога з підпискою, платежами та технічними питаннями.")
     st.info(
-        "Independent educational portfolio demo. All customer records and policies are synthetic. No affiliation with Nebula, OBRIO, or any subscription service."
+        "Це навчальний сервіс із вигаданими акаунтами та платежами. Для перевірки використовуйте демонстраційні дані."
     )
 
     with st.sidebar:
-        st.markdown("## Demo workspace")
+        st.markdown("## Демосередовище")
         st.selectbox(
-            "Try an account",
+            "Оберіть акаунт",
             list(PERSONAS),
             format_func=PERSONAS.get,
             key="persona_choice",
             on_change=select_persona,
         )
-        st.caption("This selector simulates sign-in. It is not a production identity system.")
+        st.caption("Вибір акаунта імітує вхід клієнта.")
     if st.session_state.session_notice:
         st.warning(st.session_state.session_notice)
     if st.session_state.session_expired:
-        if st.button("Start a fresh demo session"):
+        if st.button("Розпочати нову сесію"):
             st.session_state.session_expired = False
             st.rerun()
         return
@@ -336,7 +328,7 @@ def main() -> None:
     try:
         health = api("GET", "/health")
         with st.sidebar:
-            st.caption(f"Backend available · Provider: {health.get('provider', 'configured')}")
+            st.caption(f"Сервер доступний · Провайдер: {health.get('provider', 'configured')}")
         if not st.session_state.session_token:
             start_session()
         if not st.session_state.account_loaded:
@@ -348,13 +340,13 @@ def main() -> None:
         st.error(str(exc))
         st.code("python scripts/run_demo.py", language="bash")
         st.caption(
-            "Run this from the project folder. If using separate processes, start the FastAPI backend before the interface."
+            "Запустіть команду з каталогу проєкту. За окремого запуску спочатку увімкніть сервер FastAPI."
         )
         if st.session_state.pending_revocation:
             st.caption(
-                "The old account has been cleared from this interface. Switching will finish once the previous session can be revoked."
+                "Дані попереднього акаунта прибрано. Перемикання завершиться після закриття попередньої сесії."
             )
-        if st.button("Retry connection"):
+        if st.button("Під’єднатися повторно"):
             st.rerun()
         return
 
@@ -362,22 +354,22 @@ def main() -> None:
         draw_account()
         st.divider()
         st.text_input(
-            "Transaction ID (optional)",
+            "Номер операції (за наявності)",
             key="transaction_id_input",
             max_chars=100,
-            help="Use an ID from your own billing history when asking about a charge.",
+            help="Номер операції можна знайти в історії ваших платежів.",
         )
-        st.checkbox("Ask for human support", key="human_request_input")
-        st.caption("Billing tools are read-only. The assistant cannot issue refunds or cancel subscriptions.")
+        st.checkbox("Передати оператору", key="human_request_input")
+        st.caption("Асистент показує платежі та інструкції. Повернення коштів розглядає оператор.")
 
     if not st.session_state.messages:
-        st.markdown("### How can we help?")
-        st.write("Try “How do I cancel?”, “Show my billing history”, or “I need a refund for a charge.”")
+        st.markdown("### Чим допомогти?")
+        st.write("Напишіть «Що це за місце?», «Як скасувати підписку?» або «Покажи мої платежі».")
     for event in list(st.session_state.messages):
         draw_event(event)
     draw_tickets()
 
-    message = st.chat_input("Ask a support question", max_chars=2000)
+    message = st.chat_input("Напишіть ваше запитання", max_chars=2000)
     if message:
         event_id = str(uuid4())
         payload = {
@@ -389,7 +381,7 @@ def main() -> None:
             payload["transaction_id"] = st.session_state.transaction_id_input.strip()
         event = {"id": event_id, "payload": payload, "response": None, "error": None, "delivered": False}
         st.session_state.messages.append(event)
-        with st.spinner("Finding the right help…"):
+        with st.spinner("Обробляємо звернення…"):
             send_event(event)
         st.rerun()
 

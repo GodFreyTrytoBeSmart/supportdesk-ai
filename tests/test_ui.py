@@ -155,7 +155,7 @@ def test_delivery_requires_explicit_acknowledgement(monkeypatch):
     assert not app.exception
     assert not any(path.endswith("/ack") for _, path, _, _ in backend.calls)
     assert not app.session_state["messages"][0]["delivered"]
-    find_button(app, "Mark as received").click().run()
+    find_button(app, "Підтвердити отримання").click().run()
     assert not app.exception
     assert app.session_state["messages"][0]["delivered"]
     assert sum(path.endswith("/ack") for _, path, _, _ in backend.calls) == 1
@@ -166,7 +166,7 @@ def test_transport_failure_retry_reuses_exact_submission(monkeypatch):
     backend.fail_chat_once = True
     app.chat_input[0].set_value("I need a refund").run()
     first = [body for _, path, body, _ in backend.calls if path == "/chat"][0]
-    find_button(app, "Retry this message").click().run()
+    find_button(app, "Повторити надсилання").click().run()
     submissions = [body for _, path, body, _ in backend.calls if path == "/chat"]
     assert submissions == [first, first]
     assert len(app.session_state["messages"]) == 1
@@ -181,9 +181,9 @@ def test_backend_down_is_recoverable_without_traceback(monkeypatch):
     app = AppTest.from_file(str(UI), default_timeout=10).run()
     assert not app.exception
     assert app.error
-    assert find_button(app, "Retry connection")
+    assert find_button(app, "Під’єднатися повторно")
     backend.unavailable = False
-    find_button(app, "Retry connection").click().run()
+    find_button(app, "Під’єднатися повторно").click().run()
     assert not app.exception
     assert app.chat_input
 
@@ -198,7 +198,7 @@ def test_expired_session_clears_account_and_pending_chat(monkeypatch):
     assert app.session_state["customer"] is None
     assert app.session_state["subscription"] is None
     assert app.session_state["session_token"] is None
-    assert find_button(app, "Start a fresh demo session")
+    assert find_button(app, "Розпочати нову сесію")
 
 
 def test_reviewer_requires_explicit_key_and_can_lock(monkeypatch):
@@ -237,15 +237,15 @@ def test_reviewer_requires_explicit_key_and_can_lock(monkeypatch):
     assert not app.exception
     assert reviewer_calls == []
     app.text_input[0].set_value("wrong-key")
-    find_button(app, "Unlock review queue").click().run()
+    find_button(app, "Відкрити чергу").click().run()
     assert app.error
     assert "reviewer_key_active" not in app.session_state
     app.text_input[0].set_value("review-secret")
-    find_button(app, "Unlock review queue").click().run()
+    find_button(app, "Відкрити чергу").click().run()
     assert not app.exception
     assert len(app.session_state["reviewer_tickets"]) == 1
     assert reviewer_calls[0] == "wrong-key"
     assert all(key == "review-secret" for key in reviewer_calls[1:])
-    find_button(app, "Lock review queue").click().run()
+    find_button(app, "Закрити доступ").click().run()
     assert "reviewer_tickets" not in app.session_state
     assert "reviewer_key_active" not in app.session_state

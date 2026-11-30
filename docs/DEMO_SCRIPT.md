@@ -1,6 +1,6 @@
 # Four-minute interview demonstration
 
-The objective is to show a complete support workflow and explain its trust boundaries. This is an independent educational project with synthetic customers and policies, not an official Nebula or OBRIO product.
+The objective is to show a complete support workflow and explain its trust boundaries. This is an independent educational project with synthetic customers and policies.
 
 ## Prepare before the interview
 
