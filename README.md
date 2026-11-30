@@ -1,6 +1,6 @@
 # SupportDesk AI
 
-**Українською:** [пояснення всіх 40 основних рішень](docs/DECISIONS_UK.md).
+**Українською:** [MVP 1.0.0-mvp.1, запуск із локальним ШІ та перевірені результати](docs/MVP_RELEASE_UK.md) · [пояснення всіх 40 основних рішень](docs/DECISIONS_UK.md).
 
 A working AI-assisted customer-support portfolio demo with authenticated account tools, reviewed synthetic help content, deterministic policy routing, and a human-review queue.
 
@@ -8,12 +8,12 @@ A working AI-assisted customer-support portfolio demo with authenticated account
 
 ## Run the demonstration
 
-From this project folder, with Python 3.11 or newer:
+From this project folder, preferably with Python 3.12 (the verified version):
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-lock.txt
 python scripts/run_demo.py
 ```
 
@@ -21,7 +21,7 @@ On Windows, activate with `.venv\Scripts\activate` instead. Open [the customer i
 
 The default `mock` provider works without credentials or network access. A SQLite database is seeded on first startup at `data/support.db`. Startup preserves existing tickets and demo data.
 
-For the exact dependency versions used during verification, install `requirements-lock.txt` instead of the broad runtime requirements. See [verification evidence](docs/VERIFICATION.md) for the tested environment and limits.
+`requirements-lock.txt` includes the runtime and test tools at the exact versions used during verification. `requirements.txt` is the alternative with broad runtime ranges. The code targets Python 3.11+, but other interpreter versions and platforms have not been verified. See [verification evidence](docs/VERIFICATION.md) for results and limits.
 
 If you prefer separate terminals:
 
@@ -76,7 +76,7 @@ For a compatible local model server, set `LLM_BASE_URL` to its local API base an
 
 The model classifies the request and may select retrieved public article IDs. Backend code still controls authorization, ticket creation, financial escalation, and final policy text. Private retrieved account records are never sent to the model. Free-text user messages receive best-effort redaction, which is not comprehensive DLP.
 
-Malformed output, unsupported responses, rate limits, timeouts, and transport failures have deterministic fallbacks. A fallback response **does not prove that the configured model succeeded**; inspect the classification source and fallback reason. Automated tests verify the provider transport contract with mocks. A live external-model inference was not verified without supplied credentials or a running compatible local model.
+Malformed output, unsupported responses, rate limits, timeouts, and transport failures have deterministic fallbacks. A fallback response **does not prove that the configured model succeeded**; inspect the classification source and fallback reason. Automated tests verify the provider transport contract with mocks. Real Qwen2.5 1.5B GGUF inference was exercised offline through the application adapter. The loopback HTTP deployment was socket-restricted during this release check. See the [MVP verification record](docs/MVP_RELEASE_UK.md).
 
 ## Configuration
 
@@ -197,7 +197,9 @@ The printed response-state subset is:
 }
 ```
 
-The last printed value is `delivered`, after the explicit acknowledgement. There is no `resolved` transition. Reusing an event ID with changed ticket details returns `409`; a new event ID is a new submission.
+The last printed value is `delivered`, after the explicit acknowledgement. There is no `resolved` transition. Once a chat event creates a ticket, retrying it returns that ticket before classification or account routing runs again. Reusing its ID with a changed message, transaction field, or human-support flag returns `409`; a new event ID is a new submission. The diagnostic source `stored_ticket` means replay, with confidence `0` meaning no new classification was performed.
+
+Existing databases remain readable without migration. Tickets from the earlier version do not contain a fingerprint of the complete chat input, so replaying their IDs through `/chat` returns `409`. Inspect the existing ticket in your history instead of resubmitting it under a new ID just to retry. `/tickets` and `/chat` cannot reuse each other's event IDs for the same customer.
 
 Important endpoints:
 
@@ -223,7 +225,7 @@ python scripts/evaluate.py
 
 The evaluation defaults to mock mode even if real-provider environment variables are set. To intentionally test the configured provider, use `python scripts/evaluate.py --configured-provider`; that may make paid or local-model calls. `--output report.json` writes the detailed evaluation report to a chosen file.
 
-The current synthetic evaluation has 40 English intent examples and 13 retrieval-labeled examples. The deterministic classifier matches 38/40 expected intents, and retrieval includes the expected article in the top three on 13/13 examples. The two difficult paraphrases are intentionally retained to show limitations. These examples were developed with the rules and are not held out; the scores are **not production accuracy or a guarantee of answer quality**. Full verification results and remaining limits are in [VERIFICATION.md](docs/VERIFICATION.md).
+The current synthetic evaluation has 40 English intent examples and 13 retrieval-labeled examples. The deterministic classifier matches 40/40 expected intents, and retrieval includes the expected article in the top three on 13/13 examples. The two previously missed paraphrases are included as regression cases. These examples were developed with the rules and are not held out; the scores are **not production accuracy or a guarantee of answer quality**. Full verification results and remaining limits are in [VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Important limits
 

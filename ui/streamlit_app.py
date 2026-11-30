@@ -90,7 +90,7 @@ def api(
 def initialize() -> None:
     defaults = {
         **PRIVATE_DEFAULTS,
-        "persona_choice": "guest",
+        "selected_persona": "guest",
         "session_token": None,
         "pending_revocation": None,
         "session_expired": False,
@@ -99,6 +99,10 @@ def initialize() -> None:
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value.copy() if isinstance(value, list) else value
+    # Streamlit removes widget state when navigating to a page without that widget.
+    # Keep the chosen identity separately so the label still matches the session.
+    if "persona_choice" not in st.session_state:
+        st.session_state.persona_choice = st.session_state.selected_persona
 
 
 def clear_private_state() -> None:
@@ -116,6 +120,7 @@ def clear_private_state() -> None:
 
 def select_persona() -> None:
     """Clear data immediately; do not establish the new account until logout succeeds."""
+    st.session_state.selected_persona = st.session_state.persona_choice
     old_token = st.session_state.session_token
     clear_private_state()
     st.session_state.session_token = None
@@ -274,6 +279,8 @@ def draw_event(event: dict[str, Any]) -> None:
                     expire_session()
                     st.rerun()
                 st.warning(str(exc))
+        if result.get("debug", {}).get("fallback_reason"):
+            st.caption("A model step used the rule-based fallback for this answer.")
         with st.expander("How this answer was handled"):
             debug = result.get("debug", {})
             st.json(

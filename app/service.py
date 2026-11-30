@@ -4,10 +4,10 @@ import re
 
 from app.auth import AuthContext
 from app.db import Database
-from app.intelligence import Intelligence
+from app.intelligence import ClassificationResult, Intelligence
 from app.knowledge import KnowledgeBase
-from app.models import AUTH_INTENTS, ChatRequest, ChatResponse, DebugInfo, Intent, Source
-from app.tools import SupportTools, get_help_articles, record_response
+from app.models import AUTH_INTENTS, ChatRequest, ChatResponse, Classification, DebugInfo, Intent, Source
+from app.tools import SupportTools, chat_fingerprint, get_help_articles, record_response
 
 
 class SupportService:
@@ -17,14 +17,26 @@ class SupportService:
         self.knowledge = KnowledgeBase()
 
     def handle(self, request: ChatRequest, context: AuthContext) -> ChatResponse:
-        result = self.intelligence.classify(request.message)
-        intent = result.classification.intent
         tools = SupportTools(self.db, context)
-        needs_human = request.request_human or bool(
-            re.search(
-                r"\bhuman\b|support agent|still (?:not working|broken)|already tried|unresolved"
-                r"|can(?:not|'t) cancel|cancellation failed|no cancel button",
-                request.message.lower(),
+        prior = tools.get_chat_ticket(request) if context.user_id else None
+        result = (
+            ClassificationResult(
+                Classification(intent=prior.category, confidence=0, requires_authentication=True),
+                "stored_ticket",
+            )
+            if prior
+            else self.intelligence.classify(request.message)
+        )
+        intent = result.classification.intent
+        needs_human = (
+            bool(prior)
+            or request.request_human
+            or bool(
+                re.search(
+                    r"\bhuman\b|support agent|still (?:not working|broken)|already tried|unresolved"
+                    r"|can(?:not|'t) cancel|cancellation failed|no cancel button",
+                    request.message.lower().replace("’", "'"),
+                )
             )
         )
         requires_auth = intent in AUTH_INTENTS or needs_human
@@ -42,9 +54,18 @@ class SupportService:
             selected_tool, routing = "create_support_ticket", "human_review"
             matches = set(re.findall(r"\btx_[a-z0-9_]{1,60}\b", request.message))
             transaction_id = request.transaction_id or (next(iter(matches)) if len(matches) == 1 else None)
-            ticket, duplicate = tools.create_support_ticket(
-                intent, request.message, transaction_id, event_id=request.event_id
+            ticket, duplicate = (
+                (prior, True)
+                if prior
+                else tools.create_support_ticket(
+                    intent,
+                    request.message,
+                    transaction_id,
+                    event_id=request.event_id,
+                    submission_fingerprint=chat_fingerprint(request),
+                )
             )
+            intent = ticket.category  # A concurrent request may already have committed this event.
             case_status = "escalated"
             data = {"deduplicated": duplicate}
             execution = "duplicate_reused" if duplicate else "ticket_created"
@@ -94,8 +115,12 @@ class SupportService:
             if context.user_id and (not subscription or not article):
                 requires_auth = True
                 ticket, duplicate = tools.create_support_ticket(
-                    intent, request.message, event_id=request.event_id
+                    intent,
+                    request.message,
+                    event_id=request.event_id,
+                    submission_fingerprint=chat_fingerprint(request),
                 )
+                intent = ticket.category
                 case_status, routing = "escalated", "missing_channel_human_review"
                 selected_tool = "get_my_subscription + create_support_ticket"
                 data = {"deduplicated": duplicate}
@@ -132,7 +157,7 @@ class SupportService:
         elif intent in {Intent.GENERAL_FAQ, Intent.TECHNICAL_ISSUE}:
             selected_tool, routing = "get_help_articles", "public_knowledge"
             articles = get_help_articles(request.message)
-            message, answer_fallback = self.intelligence.public_answer(request.message, articles)
+            message, articles, answer_fallback = self.intelligence.public_answer(request.message, articles)
             fallback = fallback or answer_fallback
             if not articles:
                 case_status, routing = "needs_clarification", "no_supported_answer"

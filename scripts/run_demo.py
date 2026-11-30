@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def port_available(port):
     with socket.socket() as listener:
+        if os.name != "nt":
+            # Match the servers' POSIX bind behavior: TIME_WAIT is not a live listener.
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             listener.bind(("127.0.0.1", port))
         except OSError:
@@ -62,7 +65,10 @@ def main():
                 time.sleep(0.1)
         else:
             raise RuntimeError("Backend did not become ready.")
-        env = {**os.environ, "API_URL": "http://127.0.0.1:8000"}
+        env = os.environ.copy()
+        env.pop("LLM_API_KEY", None)
+        env.pop("REVIEWER_API_KEY", None)
+        env["API_URL"] = "http://127.0.0.1:8000"
         ui = subprocess.Popen(
             [
                 sys.executable,

@@ -1,0 +1,13 @@
+PASS: live backend health in mock mode
+PASS: live UI health
+PASS: guest private access denied
+PASS: refund ticket links owned transaction
+PASS: retry reuses committed ticket
+PASS: retry skips inference
+PASS: changed event rejected before routing
+PASS: foreign transaction cannot be linked
+PASS: explicit receipt acknowledgement
+PASS: financial records unchanged
+PASS: reviewer queue is protected
+PASS: reviewer sees open ticket after acknowledgement
+PASS: revoked session denied

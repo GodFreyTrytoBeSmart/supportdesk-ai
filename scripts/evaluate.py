@@ -54,7 +54,7 @@ def evaluate(settings: Settings) -> dict:
             {"expected": expected, "actual": actual, "count": count}
             for (expected, actual), count in sorted(confusion.items())
         ],
-        "limitations": "Small hand-authored synthetic English set, not held out; not production accuracy. Rules and examples were developed together. Hard paraphrases intentionally expose rule limitations. Retrieval hit@3 does not prove answer quality. Model confidence is not calibrated. No private-data access is exercised by this classification evaluation; integration tests cover authorization.",
+        "limitations": "Small hand-authored synthetic English set, not held out; not production accuracy. Rules and examples were developed together. Retrieval hit@3 does not prove answer quality. Model confidence is not calibrated. No private-data access is exercised by this classification evaluation; integration tests cover authorization.",
         "results": rows,
     }
 
@@ -65,6 +65,8 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     settings = Settings.from_env() if args.configured_provider else Settings(llm_provider="mock")
+    if args.configured_provider and settings.llm_provider == "mock":
+        parser.error("Configure a live provider before using --configured-provider.")
     report = evaluate(settings)
     rendered = json.dumps(report, indent=2)
     if args.output:

@@ -1,20 +1,26 @@
 # Verification record
 
+For the November prototype, see [the MVP release record](MVP_RELEASE_UK.md).
+
 Verified on 19 October 2026 (Europe/Kyiv), using Python 3.12.3 on Linux. This records checks actually executed; it is not a production-readiness claim.
 
 ## Results
 
 | Area | Result | Evidence |
 |---|---|---|
-| Complete automated suite | **102 passed** in 5.94 seconds | [Saved pytest output](test-results.txt) |
-| API, authorization and persistence | 46 passing cases | `tests/test_api.py` |
+| Complete automated suite | **115 passed** in 8.40 seconds | [Saved pytest output](test-results.txt) |
+| API, authorization and persistence | 56 passing cases | `tests/test_api.py` |
 | Classification, retrieval and provider contract | 50 passing cases | `tests/test_intelligence.py` |
-| Streamlit interaction/state behavior | 6 passing tests using mocked HTTP | `tests/test_ui.py` |
+| Streamlit interaction/state behavior | 7 passing tests using mocked HTTP | `tests/test_ui.py` |
+| Launcher sockets | 2 passing cases: active listener denied; POSIX TIME_WAIT allows restart | `tests/test_launcher.py` |
 | Static checks | Ruff lint passed; project format checks passed | `python -m ruff check .`; `python -m ruff format --check .` |
 | Python compilation | Passed for application, UI, scripts and tests | `python -m compileall -q app ui scripts tests` |
 | Synthetic intent evaluation | 38/40 expected intents | [Detailed evaluation](evaluation-results.json) |
 | Synthetic retrieval evaluation | 13/13 expected articles present in top 3 | [Detailed evaluation](evaluation-results.json) |
 | Documented API example | Executed successfully against local mock-mode server | [Example output](example-output.txt) |
+| Fresh dependency installation | Passed in a new Python 3.12 virtual environment; `pip check` passed | `requirements-lock.txt` |
+| Live HTTP services | 13 checks passed against the actual launcher/API/UI, including reviewer access and retry replay | [Live checks](live-checks.txt) |
+| GitHub Actions | Workflow prepared; remote execution not performed | `.github/workflows/checks.yml` |
 | Real hosted/local model inference | **Not verified**: no credentials or compatible local model supplied | See provider boundary below |
 
 Local virtual-environment paths in the saved pytest output are normalized to `.venv`. The test run emits one Starlette deprecation warning about its HTTPX test-client integration. It does not fail a test. The tested dependency versions, including development tools, are captured in `requirements-lock.txt`; this is a version snapshot, not a hash-verified supply-chain lock. Cross-platform installs and Python versions other than 3.12.3 were not executed.
@@ -37,13 +43,20 @@ The actual local UI was exercised in mock mode:
 - Billing requests went through the running API.
 - A refund request linked `tx_alex_001` only after account ownership verification and displayed an open review ticket.
 - Clicking **Mark as received** changed the displayed receipt state to acknowledged while explicitly leaving the case unresolved.
-- The optional Human Review page was checked for its locked view; enabled reviewer behavior is covered by API and Streamlit tests.
+- The Human Review page was unlocked with a temporary local test key; the created ticket appeared with its verified transaction. Locking the queue removed reviewer access.
+- Returning from Human Review preserved the selected Blair persona and the matching account data; App Store cancellation guidance was then verified. This repeats the navigation path that exposed and motivated the persona-widget fix.
 
-![Local customer interface](demo-screenshot.jpg)
+![Ticket and separate receipt acknowledgement](mvp-complete.jpg)
 
-![Ticket and separate receipt acknowledgement](receipt-screenshot.jpg)
+![Verified reviewer queue](reviewer-complete.jpg)
 
 These screenshots contain synthetic data only. The live workspace database may contain tickets created while demonstrating the UI; the downloadable source archive excludes runtime databases and sessions and seeds fresh data on first launch.
+
+## Completion fixes
+
+New regressions cover replay before model inference, changed chat fields, changed subscription channels, replay after application restart with a fresh session/receipt, endpoint and customer isolation, concurrent model category disagreement, typographic apostrophes in failed cancellation, customer-page/review-page navigation, and POSIX TIME_WAIT after server shutdown. The original version failed the replay/routing and page-navigation regressions before the fixes. The final suite has 56 API cases, 50 intelligence cases, 7 UI cases and 2 launcher cases.
+
+No schema migration or new runtime dependency was introduced. Chat ticket fingerprints now include the complete validated request with a `chat:` prefix. Legacy ticket IDs remain readable but cannot be replayed as new-format chat events; see README.
 
 ## What the tests prove—and what they do not
 

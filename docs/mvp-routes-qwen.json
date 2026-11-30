@@ -1,0 +1,184 @@
+{
+  "transport": "in-process HTTP adapter with real llama-cli generation; no server or token validation",
+  "weights": "sha256-183715c435899236895da3869489cc30ac241476b4971a20285b1a462818a5b4",
+  "cases": 10,
+  "correct_actions": 9,
+  "correct_intents": 9,
+  "sources": {
+    "llm": 5,
+    "policy_override": 5
+  },
+  "fallbacks": 0,
+  "results": [
+    {
+      "persona": "guest",
+      "message": "Could you list my invoices for this year?",
+      "intent": "BILLING_HISTORY",
+      "tool": "none",
+      "route": "authentication_required",
+      "actual": [
+        "BILLING_HISTORY",
+        "none",
+        "authentication_required"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "llm",
+      "fallback": null,
+      "ms": 4031
+    },
+    {
+      "persona": "alex",
+      "message": "Could you list my invoices for this year?",
+      "intent": "BILLING_HISTORY",
+      "tool": "get_my_transactions",
+      "route": "authenticated_account_lookup",
+      "actual": [
+        "BILLING_HISTORY",
+        "get_my_transactions",
+        "authenticated_account_lookup"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "llm",
+      "fallback": null,
+      "ms": 3976
+    },
+    {
+      "persona": "alex",
+      "message": "Can you tell whether my membership is still running?",
+      "intent": "SUBSCRIPTION_STATUS",
+      "tool": "get_my_subscription",
+      "route": "authenticated_account_lookup",
+      "actual": [
+        "SUBSCRIPTION_STATUS",
+        "get_my_subscription",
+        "authenticated_account_lookup"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "llm",
+      "fallback": null,
+      "ms": 4797
+    },
+    {
+      "persona": "blair",
+      "message": "How can I turn off automatic renewal?",
+      "intent": "CANCEL_SUBSCRIPTION",
+      "tool": "get_my_subscription + get_help_articles",
+      "route": "cancellation_guidance",
+      "actual": [
+        "CANCEL_SUBSCRIPTION",
+        "get_my_subscription + get_help_articles",
+        "cancellation_guidance"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 5310
+    },
+    {
+      "persona": "guest",
+      "message": "What are your privacy practices?",
+      "intent": "GENERAL_FAQ",
+      "tool": "get_help_articles",
+      "route": "public_knowledge",
+      "actual": [
+        "GENERAL_FAQ",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "llm",
+      "fallback": null,
+      "ms": 8218
+    },
+    {
+      "persona": "alex",
+      "message": "The screen keeps freezing after launch",
+      "intent": "TECHNICAL_ISSUE",
+      "tool": "get_help_articles",
+      "route": "public_knowledge",
+      "actual": [
+        "TECHNICAL_ISSUE",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 8875
+    },
+    {
+      "persona": "alex",
+      "message": "Please refund yesterday's payment",
+      "intent": "REFUND_REQUEST",
+      "tool": "create_support_ticket",
+      "route": "human_review",
+      "actual": [
+        "REFUND_REQUEST",
+        "create_support_ticket",
+        "human_review"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 10
+    },
+    {
+      "persona": "guest",
+      "message": "Please refund yesterday's payment",
+      "intent": "REFUND_REQUEST",
+      "tool": "none",
+      "route": "authentication_required",
+      "actual": [
+        "REFUND_REQUEST",
+        "none",
+        "authentication_required"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 4
+    },
+    {
+      "persona": "guest",
+      "message": "Where is the closest train station?",
+      "intent": "UNKNOWN",
+      "tool": "none",
+      "route": "clarify",
+      "actual": [
+        "GENERAL_FAQ",
+        "get_help_articles",
+        "no_supported_answer"
+      ],
+      "action_correct": false,
+      "intent_correct": false,
+      "source": "llm",
+      "fallback": null,
+      "ms": 5030
+    },
+    {
+      "persona": "alex",
+      "message": "Show my receipts and cancel my plan",
+      "intent": "UNKNOWN",
+      "tool": "none",
+      "route": "clarify",
+      "actual": [
+        "UNKNOWN",
+        "none",
+        "clarify"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 7
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+"""Evaluate final support actions on a disposable database."""
+
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+from uuid import uuid4
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from app.auth import AuthContext  # noqa: E402
+from app.config import Settings  # noqa: E402
+from app.db import Database  # noqa: E402
+from app.intelligence import Intelligence  # noqa: E402
+from app.models import ChatRequest  # noqa: E402
+from app.service import SupportService  # noqa: E402
+
+
+def evaluate(intelligence):
+    cases = json.loads((ROOT / "data" / "route_cases.json").read_text())
+    rows = []
+    with TemporaryDirectory() as directory:
+        db = Database(str(Path(directory) / "support.db"))
+        db.initialize()
+        service = SupportService(db, intelligence)
+        for case in cases:
+            context = AuthContext(user_id=None if case["persona"] == "guest" else "usr_" + case["persona"])
+            start = perf_counter()
+            answer = service.handle(ChatRequest(message=case["message"], event_id=uuid4()), context)
+            actual = (answer.intent.value, answer.debug.selected_tool, answer.debug.routing_decision)
+            expected = (case["intent"], case["tool"], case["route"])
+            rows.append(
+                {
+                    **case,
+                    "actual": actual,
+                    "action_correct": actual[1:] == expected[1:],
+                    "intent_correct": actual[0] == expected[0],
+                    "source": answer.debug.classification_source,
+                    "fallback": answer.debug.fallback_reason,
+                    "ms": round(1000 * (perf_counter() - start)),
+                }
+            )
+    return {
+        "cases": len(rows),
+        "correct_actions": sum(r["action_correct"] for r in rows),
+        "correct_intents": sum(r["intent_correct"] for r in rows),
+        "sources": dict(Counter(r["source"] for r in rows)),
+        "fallbacks": sum(r["fallback"] is not None for r in rows),
+        "results": rows,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--configured-provider", action="store_true")
+    args = parser.parse_args()
+    settings = Settings.from_env() if args.configured_provider else Settings()
+    if args.configured_provider and settings.llm_provider == "mock":
+        parser.error("Configure a live provider before using --configured-provider.")
+    report = evaluate(Intelligence(settings))
+    print(json.dumps(report, indent=2))
+    if args.configured_provider and (not report["sources"].get("llm") or report["fallbacks"]):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

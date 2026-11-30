@@ -1,0 +1,182 @@
+{
+  "cases": 10,
+  "correct_actions": 10,
+  "correct_intents": 10,
+  "sources": {
+    "mock": 7,
+    "policy_override": 3
+  },
+  "fallbacks": 0,
+  "results": [
+    {
+      "persona": "guest",
+      "message": "Could you list my invoices for this year?",
+      "intent": "BILLING_HISTORY",
+      "tool": "none",
+      "route": "authentication_required",
+      "actual": [
+        "BILLING_HISTORY",
+        "none",
+        "authentication_required"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "mock",
+      "fallback": null,
+      "ms": 6
+    },
+    {
+      "persona": "alex",
+      "message": "Could you list my invoices for this year?",
+      "intent": "BILLING_HISTORY",
+      "tool": "get_my_transactions",
+      "route": "authenticated_account_lookup",
+      "actual": [
+        "BILLING_HISTORY",
+        "get_my_transactions",
+        "authenticated_account_lookup"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "mock",
+      "fallback": null,
+      "ms": 4
+    },
+    {
+      "persona": "alex",
+      "message": "Can you tell whether my membership is still running?",
+      "intent": "SUBSCRIPTION_STATUS",
+      "tool": "get_my_subscription",
+      "route": "authenticated_account_lookup",
+      "actual": [
+        "SUBSCRIPTION_STATUS",
+        "get_my_subscription",
+        "authenticated_account_lookup"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "mock",
+      "fallback": null,
+      "ms": 4
+    },
+    {
+      "persona": "blair",
+      "message": "How can I turn off automatic renewal?",
+      "intent": "CANCEL_SUBSCRIPTION",
+      "tool": "get_my_subscription + get_help_articles",
+      "route": "cancellation_guidance",
+      "actual": [
+        "CANCEL_SUBSCRIPTION",
+        "get_my_subscription + get_help_articles",
+        "cancellation_guidance"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "mock",
+      "fallback": null,
+      "ms": 5
+    },
+    {
+      "persona": "guest",
+      "message": "What are your privacy practices?",
+      "intent": "GENERAL_FAQ",
+      "tool": "get_help_articles",
+      "route": "public_knowledge",
+      "actual": [
+        "GENERAL_FAQ",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "mock",
+      "fallback": null,
+      "ms": 8
+    },
+    {
+      "persona": "alex",
+      "message": "The screen keeps freezing after launch",
+      "intent": "TECHNICAL_ISSUE",
+      "tool": "get_help_articles",
+      "route": "public_knowledge",
+      "actual": [
+        "TECHNICAL_ISSUE",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "mock",
+      "fallback": null,
+      "ms": 6
+    },
+    {
+      "persona": "alex",
+      "message": "Please refund yesterday's payment",
+      "intent": "REFUND_REQUEST",
+      "tool": "create_support_ticket",
+      "route": "human_review",
+      "actual": [
+        "REFUND_REQUEST",
+        "create_support_ticket",
+        "human_review"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 10
+    },
+    {
+      "persona": "guest",
+      "message": "Please refund yesterday's payment",
+      "intent": "REFUND_REQUEST",
+      "tool": "none",
+      "route": "authentication_required",
+      "actual": [
+        "REFUND_REQUEST",
+        "none",
+        "authentication_required"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 5
+    },
+    {
+      "persona": "guest",
+      "message": "Where is the closest train station?",
+      "intent": "UNKNOWN",
+      "tool": "none",
+      "route": "clarify",
+      "actual": [
+        "UNKNOWN",
+        "none",
+        "clarify"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "mock",
+      "fallback": null,
+      "ms": 4
+    },
+    {
+      "persona": "alex",
+      "message": "Show my receipts and cancel my plan",
+      "intent": "UNKNOWN",
+      "tool": "none",
+      "route": "clarify",
+      "actual": [
+        "UNKNOWN",
+        "none",
+        "clarify"
+      ],
+      "action_correct": true,
+      "intent_correct": true,
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 5
+    }
+  ]
+}

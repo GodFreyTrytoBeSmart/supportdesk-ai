@@ -9,7 +9,13 @@ from fastapi import HTTPException
 
 from app.auth import AuthContext, digest
 from app.db import Database, utc_now
-from app.models import Intent, Ticket
+from app.models import ChatRequest, Intent, Ticket
+
+
+def chat_fingerprint(request: ChatRequest) -> str:
+    # Include every submitted field, not the model's mutable interpretation.
+    payload = request.model_dump(mode="json", exclude={"event_id"})
+    return "chat:" + hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
 def ticket_from_row(row) -> Ticket:
@@ -58,19 +64,45 @@ class SupportTools:
             ).fetchall()
         return [ticket_from_row(row) for row in rows]
 
+    def get_chat_ticket(self, request: ChatRequest) -> Ticket | None:
+        user_id = self.context.require_customer()
+        with self.db.transaction() as conn:
+            prior = conn.execute(
+                "SELECT * FROM tickets WHERE user_id = ? AND event_id = ?",
+                (user_id, str(request.event_id)),
+            ).fetchone()
+        if prior is None:
+            return None
+        if not secrets.compare_digest(prior["fingerprint"], chat_fingerprint(request)):
+            raise HTTPException(409, "This event ID was already used for a different submission.")
+        return ticket_from_row(prior)
+
     def create_support_ticket(
-        self, category: Intent, description: str, transaction_id: str | None = None, *, event_id: UUID
+        self,
+        category: Intent,
+        description: str,
+        transaction_id: str | None = None,
+        *,
+        event_id: UUID,
+        submission_fingerprint: str | None = None,
     ) -> tuple[Ticket, bool]:
         # The model does not supply identity, SQL, status or escalation reason.
         from app.privacy import redact_sensitive
 
         user_id = self.context.require_customer()
-        fingerprint = hashlib.sha256(
-            json.dumps(
-                {"category": category.value, "description": description, "transaction_id": transaction_id},
-                sort_keys=True,
-            ).encode()
-        ).hexdigest()
+        fingerprint = (
+            submission_fingerprint
+            or hashlib.sha256(
+                json.dumps(
+                    {
+                        "category": category.value,
+                        "description": description,
+                        "transaction_id": transaction_id,
+                    },
+                    sort_keys=True,
+                ).encode()
+            ).hexdigest()
+        )
         reason = (
             "Financial request requires human review; no refund was executed."
             if category == Intent.REFUND_REQUEST

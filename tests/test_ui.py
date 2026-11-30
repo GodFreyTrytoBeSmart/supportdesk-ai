@@ -102,6 +102,8 @@ class DemoApi:
 def launch(monkeypatch):
     backend = DemoApi()
     monkeypatch.setattr("urllib.request.urlopen", backend)
+    # The review page imports this module; its transport alias survives AppTest runs.
+    monkeypatch.setattr("ui.streamlit_app.urlopen", backend)
     monkeypatch.setenv("API_URL", "http://127.0.0.1:8000")
     return AppTest.from_file(str(UI), default_timeout=10).run(), backend
 
@@ -125,6 +127,26 @@ def test_guest_and_account_switch_clear_private_chat(monkeypatch):
     assert old_token not in backend.tokens
     assert app.session_state["transaction_id_input"] == ""
     assert not app.session_state["human_request_input"]
+
+
+def test_customer_selector_stays_consistent_after_review_page_navigation(monkeypatch):
+    app, backend = launch(monkeypatch)
+    app.selectbox[0].select("alex").run()
+    app.chat_input[0].set_value("Show my billing history").run()
+    token = app.session_state["session_token"]
+    app.switch_page("pages/1_Human_Review.py").run()
+    assert not app.exception
+    assert "reviewer_key_active" not in app.session_state
+    app.switch_page("streamlit_app.py").run()
+    assert not app.exception
+    assert app.selectbox[0].value == "alex"
+    assert app.session_state["session_token"] == token
+    assert app.session_state["subscription"]["plan"] == "Alex plan"
+    app.selectbox[0].select("guest").run()
+    assert app.session_state["messages"] == []
+    assert app.session_state["customer"] is None
+    assert app.session_state["subscription"] is None
+    assert token not in backend.tokens
 
 
 def test_delivery_requires_explicit_acknowledgement(monkeypatch):
@@ -208,6 +230,7 @@ def test_reviewer_requires_explicit_key_and_can_lock(monkeypatch):
         return backend(request, timeout)
 
     monkeypatch.setattr("urllib.request.urlopen", review_api)
+    monkeypatch.setattr("ui.streamlit_app.urlopen", review_api)
     monkeypatch.setenv("REVIEWER_API_KEY", "must-not-be-read-by-ui")
     page = UI.parent / "pages" / "1_Human_Review.py"
     app = AppTest.from_file(str(page), default_timeout=10).run()

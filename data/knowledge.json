@@ -67,7 +67,7 @@
     "id": "troubleshooting",
     "title": "Basic technical troubleshooting",
     "content": "Synthetic demo guidance: check your internet connection, restart the app or browser, and check for available updates. Record the visible error, approximate time, app version, and device type without sending credentials. If the problem continues, ask human support to investigate. Support should not ask you to send a full payment-card number or password.",
-    "keywords": ["technical", "troubleshooting", "crash", "crashes", "crashing", "frozen", "freezes", "error", "bug", "not working", "won't load", "loading", "stuck"],
+    "keywords": ["technical", "troubleshooting", "crash", "crashes", "crashing", "frozen", "freezes", "freezing", "error", "bug", "not working", "won't load", "loading", "stuck"],
     "source": "Synthetic demo policy",
     "verified_on": "2026-10-18"
   },

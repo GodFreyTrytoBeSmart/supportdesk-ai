@@ -270,6 +270,134 @@ def test_duplicate_refund_chat_event_does_not_repeat_escalation(client, login):
     assert len(client.get("/me/tickets", headers=headers).json()["tickets"]) == 1
 
 
+def test_chat_retry_reuses_ticket_before_reclassifying(client, app, login, monkeypatch):
+    headers = login()
+    event_id = str(uuid4())
+    first = chat(
+        client, "Please help with my account", headers=headers, event_id=event_id, request_human=True
+    )
+    assert first.status_code == 200
+
+    def unavailable_model(_):
+        raise AssertionError("A committed ticket must be replayed without calling the model again")
+
+    monkeypatch.setattr(app.state.intelligence, "classify", unavailable_model)
+    repeated = chat(
+        client, "Please help with my account", headers=headers, event_id=event_id, request_human=True
+    )
+    assert repeated.status_code == 200
+    assert repeated.json()["ticket"] == first.json()["ticket"]
+    assert repeated.json()["data"]["deduplicated"] is True
+    assert repeated.json()["debug"]["classification_source"] == "stored_ticket"
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"message": "How do I protect my privacy?"},
+        {"message": "How do I protect my privacy?", "request_human": False},
+        {"request_human": False},
+        {"transaction_id": "tx_alex_002"},
+    ],
+)
+def test_chat_ticket_event_rejects_changed_input_before_routing(client, login, changed):
+    headers = login()
+    payload = {
+        "message": "Please help with my account",
+        "event_id": str(uuid4()),
+        "request_human": True,
+        "transaction_id": "tx_alex_001",
+    }
+    assert client.post("/chat", headers=headers, json=payload).status_code == 200
+    response = client.post("/chat", headers=headers, json={**payload, **changed})
+    assert response.status_code == 409
+    assert len(client.get("/me/tickets", headers=headers).json()["tickets"]) == 1
+
+
+def test_chat_retry_after_channel_changes_preserves_escalation(client, app, login):
+    headers = login()
+    event_id = str(uuid4())
+    with app.state.db.transaction(write=True) as connection:
+        connection.execute("UPDATE subscriptions SET channel = 'unknown' WHERE user_id = 'usr_alex'")
+    first = chat(client, "How do I cancel?", headers=headers, event_id=event_id)
+    assert first.json()["ticket"]
+    with app.state.db.transaction(write=True) as connection:
+        connection.execute("UPDATE subscriptions SET channel = 'web' WHERE user_id = 'usr_alex'")
+    repeated = chat(client, "How do I cancel?", headers=headers, event_id=event_id)
+    assert repeated.json()["ticket"] == first.json()["ticket"]
+    assert repeated.json()["case_status"] == "escalated"
+
+
+def test_chat_ticket_replay_survives_restart_and_session_change(client, settings, login):
+    event = {"message": "I need a refund", "event_id": str(uuid4())}
+    first = client.post("/chat", json=event, headers=login()).json()
+    with TestClient(create_app(settings=settings)) as restarted:
+        session = restarted.post("/demo/sessions", json={"persona": "alex"}).json()
+        headers = {"Authorization": "Bearer " + session["access_token"]}
+        retry = restarted.post("/chat", json=event, headers=headers)
+        assert retry.status_code == 200
+        assert retry.json()["ticket"] == first["ticket"]
+        # A replay gets a new receipt scoped to the new session, never the old secret.
+        assert retry.json()["receipt_token"] != first["receipt_token"]
+        receipt = restarted.post(
+            f"/responses/{retry.json()['response_id']}/ack",
+            json={"receipt_token": retry.json()["receipt_token"]},
+            headers=headers,
+        )
+        assert receipt.status_code == 200
+
+
+def test_chat_idempotency_checks_customer_and_endpoint_boundaries(client, login):
+    event_id = str(uuid4())
+    alex, blair = login("alex"), login("blair")
+    first = chat(client, "I need a refund", event_id=event_id, headers=alex).json()
+    other = chat(client, "I need a refund", event_id=event_id, headers=blair).json()
+    assert first["ticket"]["id"] != other["ticket"]["id"]
+    assert other["ticket"]["customer_ref"] == "usr_blair"
+    direct = client.post("/tickets", json=ticket_payload(event_id=event_id), headers=alex)
+    assert direct.status_code == 409
+    legacy_id = str(uuid4())
+    direct = client.post("/tickets", json=ticket_payload(event_id=legacy_id), headers=alex)
+    assert direct.status_code == 200
+    # Unprefixed fingerprints from the direct API/old version cannot prove a chat payload matches.
+    legacy = chat(client, "I need a refund", event_id=legacy_id, headers=alex)
+    assert legacy.status_code == 409
+
+
+def test_concurrent_chat_tickets_reuse_first_category(client, app, login, monkeypatch):
+    import threading
+
+    barrier = threading.Barrier(2)
+    intents = iter((Intent.GENERAL_FAQ, Intent.TECHNICAL_ISSUE))
+
+    def classify(_):
+        intent = next(intents)
+        barrier.wait(timeout=5)
+        return SimpleNamespace(
+            classification=Classification(intent=intent, confidence=0.9, requires_authentication=False),
+            source="llm",
+            fallback_reason=None,
+        )
+
+    monkeypatch.setattr(app.state.intelligence, "classify", classify)
+    headers = login()
+    event = {"event_id": str(uuid4()), "message": "Help with this issue", "request_human": True}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _: client.post("/chat", headers=headers, json=event), range(2)))
+    assert all(response.status_code == 200 for response in responses)
+    results = [response.json() for response in responses]
+    assert results[0]["ticket"] == results[1]["ticket"]
+    assert results[0]["intent"] == results[1]["intent"] == results[0]["ticket"]["category"]
+    assert sorted(result["data"]["deduplicated"] for result in results) == [False, True]
+
+
+def test_failed_cancellation_with_curly_apostrophe_escalates(client, login):
+    response = chat(client, "I can’t cancel my subscription", headers=login())
+    assert response.status_code == 200
+    assert response.json()["case_status"] == "escalated"
+    assert response.json()["ticket"]["category"] == "CANCEL_SUBSCRIPTION"
+
+
 def test_retry_after_response_record_failure_does_not_duplicate_committed_ticket(client, login, monkeypatch):
     headers = login()
     event_id = str(uuid4())

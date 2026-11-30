@@ -11,7 +11,7 @@ All customers, transactions, and support policies are synthetic. This project is
 - Built a customer-support MVP with public knowledge retrieval, authenticated account lookups, and human escalation using FastAPI, Streamlit, and SQLite.
 - Enforced server-derived customer identity and transaction ownership in narrow backend tools; kept account records out of model prompts and separated reviewer access from customer sessions.
 - Implemented validated model output, bounded inference retries, deterministic fallback, event-based ticket idempotency, and explicit delivery acknowledgements distinct from case resolution.
-- Verified the implementation with 102 passing API, adapter, and interface tests; documented synthetic evaluation results, failure cases, architecture decisions, and production limitations.
+- Verified the implementation with 115 passing API, adapter, and interface tests; documented synthetic evaluation results, failure cases, architecture decisions, and production limitations.
 
 ## Sixty-second spoken introduction
 
@@ -25,7 +25,7 @@ All customers, transactions, and support policies are synthetic. This project is
 
 | Evidence | What it supports | What it does not establish |
 |---|---|---|
-| 102 passing tests: 46 API, 50 intelligence, 6 interface | Recorded authorization, routing, failure, retry, receipt, provider-contract, and UI checks | Security against every attack or compatibility with every deployment |
+| 115 passing tests: 56 API, 50 intelligence, 7 interface, 2 launcher | Recorded authorization, routing, failure, retry, receipt, provider-contract, and UI checks | Security against every attack or compatibility with every deployment |
 | 38/40 synthetic English intent examples | Regression behavior of the deterministic classifier, including known misses | Held-out or production classification accuracy; multilingual quality |
 | 13/13 expected articles found in the top three | Retrieval hits on the labeled synthetic subset | Semantic correctness of every answer or general retrieval quality |
 | Mocked provider transport and schema checks | Handling of validated and malformed output, errors, timeouts, and retries | A completed live external-model inference; none was verified without credentials or a running compatible local model |

@@ -137,7 +137,7 @@ sequenceDiagram
     Note over U,D: No step marks the problem resolved or executes a refund
 ```
 
-Deduplication covers ticket events. Chat responses are not fully replayed: a retry may generate another response ID and receipt. New UUIDs are different events even if their text is identical. An event ID reused with changed ticket fields returns `409`.
+Deduplication covers ticket events. Chat responses are not fully replayed: a retry may generate another response ID and receipt. New UUIDs are different events even if their text is identical. Once a ticket exists, its chat event is checked before classification: all submitted chat fields must match, and the stored category wins. A changed message, transaction field or human-support flag returns `409`. Non-ticket chat events are not cached. Legacy fingerprints remain readable but cannot prove a new-format chat input matches; those replays return `409`.
 
 ## Failure behavior
 

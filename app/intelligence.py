@@ -69,6 +69,7 @@ def _rule_result(message: str) -> ClassificationResult:
     billing = _matches(
         r"\b(transactions?|invoices?|receipts?)\b|billing history|payment history|charge history"
         r"|my (?:bills?|payments?|charges?|billing)|(?:show|list|see|view).*(?:payments?|charges?)"
+        r"|(?:everything|what|amounts?) (?:that )?i was (?:billed|charged)\b"
         r"|how much (?:did|have) i (?:pay|paid)|what (?:did|have) i (?:pay|paid)",
         text,
     )
@@ -79,7 +80,9 @@ def _rule_result(message: str) -> ClassificationResult:
         text,
     )
     cancel = _matches(
-        r"\bcancel(?:lation|ing|ling|led|ed)?\b|unsubscribe|stop (?:my )?(?:renewal|paying|subscription)",
+        r"\bcancel(?:lation|ing|ling|led|ed)?\b|unsubscribe|stop (?:my )?(?:renewal|paying|subscription)"
+        r"|\b(?:turn off|disable) (?:auto(?:matic)?[ -]?)?renewal\b"
+        r"|\b(?:stop|end) (?:all )?(?:future|recurring) (?:deductions|payments|charges)\b",
         text,
     )
     # A cancellation phrase mentioning "my subscription" is one request. An
@@ -136,7 +139,10 @@ class Intelligence:
             "requires_authentication is a JSON boolean. Use UNKNOWN for unrelated or ambiguous "
             "requests and for multiple account operations. Refunds or suspicious charges use "
             "REFUND_REQUEST. Private status, billing, and refund requests require authentication. "
-            "Cancellation instructions are public. Never include customer records or tool calls."
+            "Disabling future renewal is CANCEL_SUBSCRIPTION. Asking whether a plan is active or when it "
+            "renews is SUBSCRIPTION_STATUS. App malfunctions are TECHNICAL_ISSUE. GENERAL_FAQ covers "
+            "support policies only. Questions outside customer support are UNKNOWN. Cancellation instructions "
+            "are public. Never include customer records or tool calls."
         )
         try:
             payload = self._json_completion(system, redact_sensitive(message))
@@ -158,21 +164,31 @@ class Intelligence:
                 raise ModelFailure("invalid_classification_schema") from None
             if predicted.confidence < CONFIDENCE_THRESHOLD:
                 raise ModelFailure("low_confidence")
+            # A clear request for guidance must not become an account-data lookup.
+            if baseline.intent in {
+                Intent.CANCEL_SUBSCRIPTION,
+                Intent.TECHNICAL_ISSUE,
+            } and predicted.intent in {
+                Intent.SUBSCRIPTION_STATUS,
+                Intent.BILLING_HISTORY,
+            }:
+                return ClassificationResult(baseline, "policy_override")
             # The model's authentication flag is never an access-control input.
             predicted = _classification(predicted.intent, predicted.confidence)
             return ClassificationResult(predicted, "llm")
         except ModelFailure as exc:
             return ClassificationResult(baseline, "mock_fallback", str(exc))
 
-    def public_answer(self, message: str, articles: list[Article]) -> tuple[str, str | None]:
+    def public_answer(self, message: str, articles: list[Article]) -> tuple[str, list[Article], str | None]:
         if not articles:
             return (
                 "I do not have a reviewed demo article that answers this. Please describe the issue more specifically or contact human support.",
+                [],
                 None,
             )
         selected = articles[:3]
         if self.settings.llm_provider == "mock":
-            return self._render(selected), None
+            return self._render(selected), selected, None
         system = (
             "Select relevant public support evidence for the user's question. Return only JSON "
             'with exactly one key: {"article_ids":["existing_id"]}. Choose 1 to 3 unique IDs '
@@ -199,9 +215,10 @@ class Intelligence:
                 article_id not in allowed for article_id in selection.article_ids
             ):
                 raise ModelFailure("unsupported_article_id")
-            return self._render([allowed[article_id] for article_id in selection.article_ids]), None
+            chosen = [allowed[article_id] for article_id in selection.article_ids]
+            return self._render(chosen), chosen, None
         except ModelFailure as exc:
-            return self._render(selected), str(exc)
+            return self._render(selected), selected, str(exc)
 
     @staticmethod
     def _render(articles: list[Article]) -> str:

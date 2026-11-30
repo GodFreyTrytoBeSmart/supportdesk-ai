@@ -246,7 +246,10 @@ def test_redaction_is_best_effort_and_handles_common_secret_forms():
 def test_public_answer_is_built_from_existing_articles():
     article = KnowledgeBase().get("privacy")
     intelligence = provider(lambda _: completion('{"article_ids":["privacy"]}'))
-    answer, fallback = intelligence.public_answer("What is your privacy policy?", [article])
+    answer, sources, fallback = intelligence.public_answer(
+        "What is your privacy policy?", [KnowledgeBase().get("account_access"), article]
+    )
+    assert sources == [article]
     assert answer == f"{article.title}: {article.content}"
     assert fallback is None
 
@@ -264,7 +267,7 @@ def test_public_answer_is_built_from_existing_articles():
 )
 def test_untrusted_public_answer_never_adds_policy_text(content, reason):
     article = KnowledgeBase().get("privacy")
-    answer, fallback = provider(lambda _: completion(content)).public_answer("Privacy?", [article])
+    answer, sources, fallback = provider(lambda _: completion(content)).public_answer("Privacy?", [article])
     assert answer == f"{article.title}: {article.content}"
     assert fallback == reason
     assert "guarantee" not in answer
@@ -274,7 +277,8 @@ def test_missing_evidence_does_not_call_model():
     def unexpected(_):
         pytest.fail("Do not request a policy answer without evidence")
 
-    answer, fallback = provider(unexpected).public_answer("What is the weather?", [])
+    answer, sources, fallback = provider(unexpected).public_answer("What is the weather?", [])
+    assert sources == []
     assert "do not have" in answer
     assert fallback is None
 
@@ -294,3 +298,35 @@ def test_unknown_rules_and_public_cancellation():
     result = rule_classify("Cancel my subscription")
     assert result.intent == Intent.CANCEL_SUBSCRIPTION
     assert result.requires_authentication is False
+
+
+@pytest.mark.parametrize(
+    "message,intent",
+    [
+        ("Could I see everything I was billed in March?", Intent.BILLING_HISTORY),
+        ("Please stop future deductions from my account", Intent.CANCEL_SUBSCRIPTION),
+        ("What if I was billed twice?", Intent.REFUND_REQUEST),
+        ("What are tax deductions?", Intent.UNKNOWN),
+        ("How do I disable auto-renewal?", Intent.CANCEL_SUBSCRIPTION),
+    ],
+)
+def test_billing_and_renewal_paraphrases(message, intent):
+    assert rule_classify(message).intent == intent
+
+
+def test_freezing_finds_reviewed_troubleshooting_article():
+    assert KnowledgeBase().search("Screen keeps freezing")[0].id == "troubleshooting"
+
+
+@pytest.mark.parametrize(
+    "message,expected",
+    [
+        ("How do I disable automatic renewal?", Intent.CANCEL_SUBSCRIPTION),
+        ("The app keeps crashing", Intent.TECHNICAL_ISSUE),
+    ],
+)
+def test_account_lookup_cannot_replace_clear_help_request(message, expected):
+    intelligence = provider(lambda _: completion(valid_classification("SUBSCRIPTION_STATUS")))
+    result = intelligence.classify(message)
+    assert result.classification.intent == expected
+    assert result.source == "policy_override"
