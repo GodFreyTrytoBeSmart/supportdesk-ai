@@ -4,7 +4,7 @@ from urllib.parse import quote
 
 import streamlit as st
 
-from app.uk import label, money
+from app.uk import label
 from ui import editorial as design
 from ui.streamlit_app import ApiError, api
 
@@ -17,7 +17,17 @@ def lock_review() -> None:
 
 def open_case(ticket_id: str | None) -> None:
     st.session_state.reviewer_selected = ticket_id
+    clear_case_details()
+
+
+def clear_case_details() -> None:
+    st.session_state.pop("reviewer_subscription", None)
+    clear_payment()
+
+
+def clear_payment() -> None:
     st.session_state.pop("reviewer_transaction_for", None)
+    st.session_state.pop("reviewer_payment", None)
 
 
 def unlock() -> None:
@@ -33,7 +43,8 @@ def unlock() -> None:
         st.warning("Введіть ключ оператора.")
         return
     try:
-        api("GET", "/review/tickets", reviewer_key=key)
+        with st.spinner("Відкриваємо чергу…"):
+            queue = api("GET", "/review/tickets", reviewer_key=key)
     except ApiError as exc:
         errors = {
             403: "Доступ відхилено. Перевірте ключ оператора.",
@@ -41,6 +52,7 @@ def unlock() -> None:
         }
         st.error(errors.get(exc.status, str(exc)))
         return
+    st.session_state.reviewer_initial_queue = queue
     st.session_state.reviewer_key_active = key
     st.session_state.pop("reviewer_key_input", None)
     st.rerun()
@@ -48,7 +60,7 @@ def unlock() -> None:
 
 def queue_controls() -> None:
     with st.container(key="queue_tools"):
-        st.button("Оновити чергу")
+        st.button("Оновити чергу", icon=":material/refresh:", on_click=clear_case_details)
         st.button("Закрити доступ", on_click=lock_review)
 
 
@@ -57,6 +69,12 @@ def case_list(tickets: list[dict], selected: str | None) -> None:
         case_id = ticket["id"]
         name = design.customer_name(ticket)
         caption = f"**Справа {design.short_id(ticket)}**  \n{label(ticket['category'])}  \n{name}"
+        if selected is None:
+            caption = (
+                f"**Справа № {design.short_id(ticket)}** · {label(ticket['status']).capitalize()}  \n"
+                f"{label(ticket['category'])} · {name} · {design.date_label(ticket['created_at'], show_time=True)}  \n"
+                f"{label(ticket['escalation_reason'])}"
+            )
         st.button(
             caption,
             key=f"case_{case_id}",
@@ -78,7 +96,12 @@ def transaction(ticket: dict) -> None:
             return
     try:
         path = f"/review/tickets/{quote(ticket['id'], safe='')}/transaction"
-        operation = api("GET", path, reviewer_key=st.session_state.reviewer_key_active)["transaction"]
+        if "reviewer_payment" not in st.session_state:
+            with st.spinner("Завантажуємо операцію…"):
+                st.session_state.reviewer_payment = api(
+                    "GET", path, reviewer_key=st.session_state.reviewer_key_active
+                )["transaction"]
+        operation = st.session_state.reviewer_payment
     except ApiError as exc:
         if exc.status in {401, 403}:
             lock_review()
@@ -90,14 +113,38 @@ def transaction(ticket: dict) -> None:
             "Платіж",
             [
                 ("Номер", operation["id"]),
-                ("Сума", money(operation["amount_cents"], operation["currency"])),
+                ("Сума", design.amount(operation["amount_cents"], operation["currency"])),
                 ("Статус", label(operation["status"])),
-                ("Дата", operation["created_at"][:10]),
+                ("Дата", design.date_label(operation["created_at"])),
             ],
         )
-    if st.button("Згорнути операцію"):
-        st.session_state.pop("reviewer_transaction_for", None)
-        st.rerun()
+    st.button("Згорнути операцію", on_click=clear_payment)
+
+
+def subscription_details(ticket: dict) -> None:
+    if "reviewer_subscription" not in st.session_state:
+        if not st.button("Переглянути підписку", icon=":material/subscriptions:"):
+            return
+        try:
+            path = f"/review/tickets/{quote(ticket['id'], safe='')}/subscription"
+            with st.spinner("Завантажуємо підписку…"):
+                result = api("GET", path, reviewer_key=st.session_state.reviewer_key_active)
+            st.session_state.reviewer_subscription = result["subscription"]
+        except ApiError as exc:
+            if exc.status in {401, 403}:
+                lock_review()
+                st.session_state.reviewer_notice = "Доступ завершено. Увійдіть повторно."
+                st.rerun()
+            st.warning("Не вдалося завантажити підписку для цієї справи.")
+            return
+    subscription = st.session_state.reviewer_subscription
+    if subscription:
+        fields = [("Тариф", label(subscription["plan"])), ("Канал", label(subscription["channel"]))]
+        if subscription["renewal_date"]:
+            fields.append(("Продовження", design.date_label(subscription["renewal_date"])))
+        design.folder("Поточна підписка", fields, status=subscription["status"])
+    else:
+        st.caption("Для цього клієнта підписку не зареєстровано.")
 
 
 def workspace(tickets: list[dict], idx: int) -> None:
@@ -122,7 +169,6 @@ def workspace(tickets: list[dict], idx: int) -> None:
                 '<section class="review-reason"><h2>Причина ручного розгляду</h2>'
                 f"<p>{design.text(label(ticket['escalation_reason']))}</p></section>"
             )
-            transaction(ticket)
         with details:
             design.folder(
                 "Деталі справи",
@@ -133,7 +179,17 @@ def workspace(tickets: list[dict], idx: int) -> None:
                     ("Статус", label(ticket["status"]).capitalize()),
                 ],
             )
-            st.caption(f"Зареєстровано {ticket['created_at'][:10]} · {ticket['id']}")
+            st.caption(
+                f"Зареєстровано {design.date_label(ticket['created_at'], show_time=True)} · {ticket['id']}"
+            )
+            transaction(ticket)
+            if ticket["category"] in {
+                "REFUND_REQUEST",
+                "CANCEL_SUBSCRIPTION",
+                "SUBSCRIPTION_STATUS",
+                "BILLING_HISTORY",
+            }:
+                subscription_details(ticket)
     with st.container(key="case_pager"):
         previous, following = st.columns(2)
         previous.button(
@@ -159,7 +215,10 @@ def main() -> None:
         return
 
     try:
-        result = api("GET", "/review/tickets", reviewer_key=st.session_state.reviewer_key_active)
+        result = st.session_state.pop("reviewer_initial_queue", None)
+        if result is None:
+            with st.spinner("Завантажуємо чергу…"):
+                result = api("GET", "/review/tickets", reviewer_key=st.session_state.reviewer_key_active)
     except ApiError:
         lock_review()
         st.session_state.reviewer_notice = "Сесію завершено або черга недоступна. Увійдіть повторно."
@@ -185,8 +244,41 @@ def main() -> None:
 
     with st.container(key="overview"):
         design.title("Черга звернень", f"Звернень у черзі: {len(tickets)}. Оберіть справу для перегляду.")
-        with st.container(key="overview_items"):
-            case_list(tickets, None)
+        query = (
+            st.text_input(
+                "Пошук у черзі", placeholder="Номер справи, клієнт або операція", key="reviewer_search"
+            )
+            .strip()
+            .casefold()
+        )
+        category = st.selectbox(
+            "Категорія",
+            [None, *sorted({t["category"] for t in tickets})],
+            format_func=lambda c: label(c) if c else "Усі категорії",
+            key="reviewer_category",
+        )
+        matches = []
+        for ticket in tickets:
+            searchable = " ".join(
+                (
+                    ticket["id"],
+                    design.customer_name(ticket),
+                    ticket["customer_ref"],
+                    ticket["transaction_id"] or "",
+                    label(ticket["category"]),
+                    label(ticket["status"]),
+                    label(ticket["escalation_reason"]),
+                    ticket["description"],
+                    design.date_label(ticket["created_at"]),
+                )
+            )
+            if (not category or ticket["category"] == category) and query in searchable.casefold():
+                matches.append(ticket)
+        if matches:
+            with st.container(key="overview_items"):
+                case_list(matches, None)
+        else:
+            st.info("Справ за цим запитом немає. Змініть текст пошуку або категорію.")
         queue_controls()
 
 

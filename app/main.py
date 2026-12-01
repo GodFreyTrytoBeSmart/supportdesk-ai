@@ -4,7 +4,7 @@ import logging
 import sqlite3
 import time
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -116,8 +116,8 @@ def create_app(settings: Settings | None = None, intelligence=None) -> FastAPI:
         return {"tickets": SupportTools(app.state.db, context).get_my_tickets()}
 
     @app.get("/articles")
-    def articles(q: str = "subscription management"):
-        return {"articles": KnowledgeBase().search(q[:2000])}
+    def articles(q: str = "subscription management", language: Literal["en", "uk"] = "en"):
+        return {"articles": KnowledgeBase(language=language).search(q[:2000])}
 
     @app.post("/chat", response_model=ChatResponse)
     def chat(body: ChatRequest, context: Context):
@@ -149,6 +149,19 @@ def create_app(settings: Settings | None = None, intelligence=None) -> FastAPI:
         with app.state.db.transaction() as conn:
             rows = conn.execute("SELECT * FROM tickets ORDER BY created_at DESC LIMIT 100").fetchall()
         return {"tickets": [ticket_from_row(row) for row in rows]}
+
+    @app.get("/review/tickets/{ticket_id}/subscription", dependencies=[Depends(require_reviewer)])
+    def review_subscription(ticket_id: str):
+        with app.state.db.transaction() as conn:
+            row = conn.execute(
+                """SELECT s.plan, s.channel, s.status, s.renewal_date
+                   FROM tickets AS t LEFT JOIN subscriptions AS s ON s.user_id = t.user_id
+                   WHERE t.id = ?""",
+                (ticket_id,),
+            ).fetchone()
+        if row is None:
+            raise HTTPException(404, "Case unavailable")
+        return {"subscription": dict(row) if row["plan"] is not None else None}
 
     @app.get("/review/tickets/{ticket_id}/transaction", dependencies=[Depends(require_reviewer)])
     def review_linked_transaction(ticket_id: str):

@@ -1,11 +1,13 @@
 """Shared typesetting and navigation for the customer and reviewer desks."""
 
+from datetime import date, datetime
 from html import escape
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-from app.uk import label
+from app.uk import label, money
 
 STYLES = Path(__file__).with_name("editorial.css")
 PAGES = {
@@ -42,9 +44,55 @@ def title(heading: str, intro: str = "") -> None:
     st.html(f'<h1 class="desk-title">{text(heading)}</h1>{body}')
 
 
-def folder(name: str, fields: list[tuple[str, str]]) -> None:
+MONTHS = (
+    "січня",
+    "лютого",
+    "березня",
+    "квітня",
+    "травня",
+    "червня",
+    "липня",
+    "серпня",
+    "вересня",
+    "жовтня",
+    "листопада",
+    "грудня",
+)
+
+
+def date_label(value: str, *, show_time: bool = False) -> str:
+    if not value:
+        return "—"
+    try:
+        if "T" in value:
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if dt.tzinfo is not None:
+                dt = dt.astimezone(ZoneInfo("Europe/Kyiv"))
+            day = dt.date()
+            suffix = dt.strftime(" · %H:%M") if show_time else ""
+        else:
+            day = date.fromisoformat(value)
+            suffix = ""
+    except ValueError:
+        return value
+    return f"{day.day} {MONTHS[day.month - 1]} {day.year}{suffix}"
+
+
+def amount(cents: int, currency: str) -> str:
+    symbols = {"EUR": "€", "UAH": "₴"}
+    return money(cents, symbols.get(currency, currency))
+
+
+def status_badge(status: str) -> str:
+    tone = {"active": "good", "paid": "good", "open": "pending"}.get(status, "neutral")
+    return f'<span class="status {tone}">{text(label(status).capitalize())}</span>'
+
+
+def folder(name: str, fields: list[tuple[str, str]], *, person: str = "", status: str = "") -> None:
     rows = "".join(f"<div><dt>{text(k)}</dt><dd>{text(v)}</dd></div>" for k, v in fields)
-    st.html(f'<section class="folder"><h2>{text(name)}</h2><dl>{rows}</dl></section>')
+    heading = f'<div class="folder-person">{text(person)}</div>' if person else ""
+    badge = status_badge(status) if status else ""
+    st.html(f'<section class="folder"><h2>{text(name)}</h2>{heading}{badge}<dl>{rows}</dl></section>')
 
 
 def short_id(ticket: dict) -> str:
@@ -58,6 +106,6 @@ def customer_name(ticket: dict) -> str:
 
 def case_meta(ticket: dict) -> str:
     return (
-        f'<div class="case-meta"><span title="{text(ticket["id"])}">Справа {text(short_id(ticket))}</span>'
-        f'<span class="status">{text(label(ticket["status"]).capitalize())}</span></div>'
+        f'<div class="case-meta"><span title="{text(ticket["id"])}">Справа № {text(short_id(ticket))}</span>'
+        f"{status_badge(ticket['status'])}</div>"
     )

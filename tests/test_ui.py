@@ -67,6 +67,30 @@ class DemoApi:
                     "currency": "USD",
                 }
             }
+        elif path == "/me/transactions":
+            result = {
+                "transactions": [
+                    {
+                        "id": f"tx_{persona}_001",
+                        "created_at": "2026-10-31",
+                        "amount_cents": 1499,
+                        "currency": "EUR",
+                        "status": "paid",
+                    }
+                ]
+            }
+        elif path.startswith("/articles?"):
+            assert "language=uk" in path
+            result = {
+                "articles": [
+                    {
+                        "id": "refund_process",
+                        "title": "Умови повернення",
+                        "content": "Кожне звернення розглядає оператор.",
+                        "source": "Довідка",
+                    }
+                ]
+            }
         elif path == "/me/tickets":
             result = {"tickets": []}
         elif path == "/chat":
@@ -270,6 +294,10 @@ def test_dossier_navigation_tracks_ticket_identity_and_closes_payment(monkeypatc
         assert reviewer_key == "review-key"
         if path == "/review/tickets":
             return {"tickets": tickets.copy()}
+        if path == "/review/tickets/tkt_0/subscription":
+            return {
+                "subscription": dict(plan="Annual", channel="web", status="active", renewal_date="2026-12-31")
+            }
         assert path == "/review/tickets/tkt_0/transaction"
         return {
             "transaction": dict(
@@ -286,7 +314,12 @@ def test_dossier_navigation_tracks_ticket_identity_and_closes_payment(monkeypatc
     assert find_button(app, "← Попередня справа").disabled
     find_button(app, "Переглянути операцію →").click().run()
     assert any("12,99 USD" in el.proto.body for el in app.get("html"))
+    find_button(app, "Переглянути підписку").click().run()
+    assert any(
+        "Річний тариф" in el.proto.body and "31 грудня 2026" in el.proto.body for el in app.get("html")
+    )
     find_button(app, "Наступна справа →").click().run()
+    assert "reviewer_subscription" not in app.session_state
     assert app.session_state["reviewer_selected"] == "tkt_1"
     assert "reviewer_transaction_for" not in app.session_state
     assert find_button(app, "Наступна справа →").disabled
@@ -294,6 +327,10 @@ def test_dossier_navigation_tracks_ticket_identity_and_closes_payment(monkeypatc
     find_button(app, "Оновити чергу").click().run()
     assert app.session_state["reviewer_selected"] == "tkt_1"
     find_button(app, "← До черги").click().run()
+    app.text_input(key="reviewer_search").set_value("невідомий запис").run()
+    assert app.info and not any(b.key == "case_tkt_0" for b in app.button)
+    app.text_input(key="reviewer_search").set_value("TX_ALEX_001").run()
+    assert not any(b.key == "case_tkt_1" for b in app.button)
     app.button(key="case_tkt_0").click().run()
     assert app.session_state["reviewer_selected"] == "tkt_0"
     tickets.clear()
@@ -302,3 +339,36 @@ def test_dossier_navigation_tracks_ticket_identity_and_closes_payment(monkeypatc
     find_button(app, "Закрити доступ").click().run()
     assert not app.exception
     assert "reviewer_tickets" not in app.session_state
+
+
+def test_refund_information_and_new_dialog_keep_account(monkeypatch):
+    app, backend = launch(monkeypatch)
+    app.selectbox[0].select("alex").run()
+    token = app.session_state["session_token"]
+    app.button(key="quick_refund").click().run()
+    assert not app.exception
+    assert any("Кожне звернення розглядає оператор" in el.proto.body for el in app.get("html"))
+    assert any("14,99 €" in el.proto.body and "31 жовтня 2026" in el.proto.body for el in app.get("html"))
+    assert not any(method == "POST" and path in {"/chat", "/tickets"} for method, path, _, _ in backend.calls)
+    find_button(app, "Новий діалог").click().run()
+    assert not app.exception
+    assert app.session_state["session_token"] == token
+    assert app.session_state["article"] is None
+    assert sum(path.startswith("/articles?") for _, path, _, _ in backend.calls) == 1
+    assert sum(path == "/me/transactions" for _, path, _, _ in backend.calls) == 1
+
+
+def test_composer_checks_attachment_and_handoff_applies_once(monkeypatch):
+    app, backend = launch(monkeypatch)
+    app.selectbox[0].select("alex").run()
+    app.text_input(key="transaction_id_input").set_value("invalid").run()
+    assert app.chat_input[0].disabled
+    assert not any(path == "/chat" for _, path, _, _ in backend.calls)
+    app.text_input(key="transaction_id_input").set_value("tx_alex_001").run()
+    app.toggle(key="human_request_input").set_value(True).run()
+    app.chat_input[0].set_value("Перевірте мій платіж").run()
+    app.chat_input[0].set_value("Дякую").run()
+    assert not app.exception
+    first, second = [body for _, path, body, _ in backend.calls if path == "/chat"]
+    assert first["transaction_id"] == "tx_alex_001" and first["request_human"]
+    assert "transaction_id" not in second and not second["request_human"]

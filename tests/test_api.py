@@ -615,3 +615,26 @@ def test_ukrainian_guest_billing_then_customer_refund(client, login):
     result = chat(client, "З мене списали двічі", headers=login("alex")).json()
     assert result["ticket"]["status"] == "open"
     assert "передано оператору" in result["message"]
+
+
+def test_public_refund_article_supports_both_languages(client):
+    uk = client.get("/articles", params={"q": "Повернення коштів", "language": "uk"})
+    en = client.get("/articles", params={"q": "refund"})
+    uk_article = next(row for row in uk.json()["articles"] if row["id"] == "refund_process")
+    en_article = next(row for row in en.json()["articles"] if row["id"] == "refund_process")
+    assert uk_article["title"] == "Повернення коштів"
+    assert "refund" in en_article["content"].lower()
+    assert client.get("/articles", params={"language": "xx"}).status_code == 422
+
+
+def test_reviewer_subscription_comes_from_selected_case(client, login):
+    reviewer = {"X-Reviewer-Key": "test-reviewer-secret"}
+    for persona, channel in (("alex", "web"), ("blair", "app_store")):
+        customer = login(persona)
+        ticket = client.post("/tickets", headers=customer, json=ticket_payload()).json()["ticket"]
+        path = f"/review/tickets/{ticket['id']}/subscription"
+        assert client.get(path, headers=customer).status_code == 403
+        sub = client.get(path, headers=reviewer).json()["subscription"]
+        assert set(sub) == {"plan", "status", "channel", "renewal_date"}
+        assert sub["channel"] == channel
+    assert client.get("/review/tickets/absent/subscription", headers=reviewer).status_code == 404

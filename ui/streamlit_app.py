@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import json
 import os
+import re
+from datetime import datetime, timezone
+from time import monotonic
 from typing import Any
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
 import streamlit as st
 
-from app.uk import label, money
+from app.uk import label
 from ui import editorial as design
 
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -25,6 +29,11 @@ PRIVATE_DEFAULTS = {
     "messages": [],
     "subscription": None,
     "tickets": [],
+    "transactions": [],
+    "chosen_ticket": None,
+    "topic": None,
+    "article": None,
+    "refresh_requested": False,
     "customer": None,
     "account_loaded": False,
     "transaction_id_input": "",
@@ -113,7 +122,7 @@ def clear_private_state() -> None:
             st.session_state[key] = value.copy() if isinstance(value, list) else value
     # Streamlit widget state can retain acknowledgement/retry controls after a switch.
     for key in list(st.session_state):
-        if key.startswith(("ack_", "retry_", "debug_", "reviewer_")):
+        if key.startswith(("ack_", "retry_", "debug_", "reviewer_", "history_", "composer_")):
             del st.session_state[key]
 
 
@@ -161,6 +170,8 @@ def load_account() -> None:
     token = st.session_state.session_token
     subscription = api("GET", "/me/subscription", token=token)
     tickets = api("GET", "/me/tickets", token=token)
+    transactions = api("GET", "/me/transactions", token=token)
+    st.session_state.transactions = transactions.get("transactions", [])
     st.session_state.subscription = subscription.get("subscription")
     st.session_state.tickets = tickets.get("tickets", [])
     st.session_state.account_loaded = True
@@ -168,15 +179,19 @@ def load_account() -> None:
 
 def send_event(event: dict[str, Any]) -> None:
     """Every retry sends exactly the original payload and original event UUID."""
+    began = monotonic()
     try:
         result = api("POST", "/chat", event["payload"], token=st.session_state.session_token)
         required = {"response_id", "receipt_token", "message", "intent", "debug"}
         if not required.issubset(result):
             raise ApiError("Сервер повернув неповну відповідь. Повторіть спробу.")
+        event["elapsed_ms"] = round((monotonic() - began) * 1000)
         event["response"] = result
         event["error"] = None
         event["delivered"] = False
-        st.session_state.account_loaded = False
+        event["answered_at"] = datetime.now(timezone.utc).isoformat()
+        if result.get("ticket"):
+            st.session_state.account_loaded = False
     except ApiError as exc:
         if exc.status == 401:
             expire_session()
@@ -184,57 +199,120 @@ def send_event(event: dict[str, Any]) -> None:
             event["error"] = str(exc)
 
 
+def request_refresh() -> None:
+    st.session_state.account_loaded = False
+    st.session_state.pop("health_checked_at", None)
+    st.session_state.refresh_requested = True
+
+
+def new_dialog() -> None:
+    st.session_state.messages = []
+    for key in ("composer_message", "composer_reset"):
+        st.session_state.pop(key, None)
+    st.session_state.topic = None
+    st.session_state.article = None
+    st.session_state.transaction_id_input = ""
+    st.session_state.human_request_input = False
+
+
 def draw_account() -> None:
     customer = st.session_state.customer
     if not customer:
-        design.folder("Картка доступу", [("Профіль", "Гість"), ("Доступ", "Публічна довідка")])
-        st.caption("Щоб переглянути підписку або платежі, оберіть демоакаунт.")
+        design.folder("Картка клієнта", [("Доступ", "Публічна довідка")], person="Гість")
+        st.caption("Оберіть демоакаунт, щоб побачити підписку та платежі.")
         return
-    fields = [("Клієнт", customer.get("name", "Демоакаунт"))]
-    subscription = st.session_state.subscription
+    subscription = st.session_state.subscription or {}
+    fields = [("Акаунт", customer["id"])]
     if subscription:
-        fields.extend(
-            [
-                ("Тариф", label(subscription.get("plan", "Підписка"))),
-                ("Статус", label(subscription.get("status", "Статус невідомий"))),
-                ("Канал покупки", label(subscription.get("channel", ""))),
-            ]
-        )
+        fields += [("Тариф", label(subscription["plan"])), ("Канал", label(subscription["channel"]))]
         if subscription.get("amount_cents") is not None:
-            fields.append(("Вартість", money(subscription["amount_cents"], subscription.get("currency", ""))))
+            fields.append(("Вартість", design.amount(subscription["amount_cents"], subscription["currency"])))
         if subscription.get("renewal_date"):
-            fields.append(("Продовження", subscription["renewal_date"]))
+            fields.append(("Продовження", design.date_label(subscription["renewal_date"])))
     else:
         fields.append(("Підписка", "Відсутня"))
-    design.folder("Картка клієнта", fields)
-    if st.button("Оновити дані", use_container_width=True):
-        st.session_state.account_loaded = False
-        st.rerun()
+    transactions = st.session_state.transactions
+    if transactions:
+        last = transactions[0]
+        fields.append(
+            (
+                "Останній платіж",
+                f"{design.amount(last['amount_cents'], last['currency'])} · {design.date_label(last['created_at'])}",
+            )
+        )
+    else:
+        fields.append(("Платежі", "Операцій ще немає"))
+    design.folder("Картка клієнта", fields, person=customer["name"], status=subscription.get("status", ""))
+    st.button("Оновити дані", icon=":material/refresh:", on_click=request_refresh)
 
 
 def draw_tickets() -> None:
     if not st.session_state.customer:
         return
-    with st.expander(f"Ваші звернення · {len(st.session_state.tickets)}"):
-        if not st.session_state.tickets:
-            st.caption("Звернень поки немає. Повернення коштів і спірні платежі розглядає оператор.")
-        for ticket in st.session_state.tickets:
-            st.html(
-                '<article class="ticket-record">'
-                + design.case_meta(ticket)
-                + f"<h3>{design.text(label(ticket['category']))}</h3>"
-                + f"<p>{design.text(ticket['description'])}</p></article>"
-            )
-            st.caption(f"{ticket['created_at'][:10]} · {ticket['id']}")
-            if ticket.get("transaction_id"):
-                st.caption(f"Пов’язана операція: {ticket['transaction_id']}")
-            if ticket.get("escalation_reason"):
-                st.caption(label(ticket["escalation_reason"]))
+    tickets = st.session_state.tickets
+    st.html('<h2 class="section-title">Ваші звернення</h2>')
+    if not tickets:
+        st.caption("Поки що у вас немає звернень.")
+        return
+    selected = st.session_state.chosen_ticket
+    ticket = next((t for t in tickets if t["id"] == selected), tickets[0])
+    with st.expander(f"{label(ticket['category'])} · {design.short_id(ticket)}", expanded=bool(selected)):
+        st.html(design.case_meta(ticket) + f'<p class="excerpt">{design.text(ticket["description"])}</p>')
+        st.caption(design.date_label(ticket["created_at"], show_time=True))
+        if ticket.get("transaction_id"):
+            st.caption(f"Операція · {ticket['transaction_id']}")
+        if ticket.get("escalation_reason"):
+            st.caption(label(ticket["escalation_reason"]))
+
+
+def draw_history():
+    st.html('<h2 class="rail-title">Історія звернень</h2>')
+    tickets = st.session_state.tickets
+    if not tickets:
+        st.caption("Зареєстровані звернення з’являться тут.")
+        return
+    by_id = {t["id"]: t for t in tickets}
+
+    def entry(case_id):
+        ticket = by_id[case_id]
+        return f"{label(ticket['category'])} · {design.short_id(ticket)} · {design.date_label(ticket['created_at'])}"
+
+    selected = st.session_state.chosen_ticket
+    ids = list(by_id)
+    case_id = st.selectbox(
+        "Переглянути звернення",
+        ids,
+        index=ids.index(selected) if selected in ids else 0,
+        format_func=entry,
+        key="history_" + st.session_state.customer["id"],
+    )
+    st.session_state.chosen_ticket = case_id
+
+
+def draw_trace(result: dict, event: dict) -> None:
+    debug = result.get("debug") or {}
+    rows = [
+        ("Намір", result.get("intent")),
+        ("Класифікатор", debug.get("classification_source")),
+        ("Маршрут", debug.get("routing_decision")),
+        ("Інструмент", debug.get("selected_tool")),
+        ("Результат", debug.get("execution_result")),
+        ("Стан звернення", result.get("case_status")),
+    ]
+    if event.get("elapsed_ms") is not None:
+        rows.append(("Запит до API", f"{event['elapsed_ms']} мс"))
+    with st.expander("Як оброблено звернення"):
+        items = "".join(
+            f"<li><span>{design.text(k)}</span><code>{design.text(v)}</code></li>" for k, v in rows if v
+        )
+        st.html(f'<ol class="trace">{items}</ol>')
 
 
 def draw_event(event: dict[str, Any]) -> None:
     with st.chat_message("user", avatar=":material/person:"):
-        st.write(event["payload"]["message"])
+        customer = st.session_state.customer or {}
+        st.caption(customer.get("name", "Гість"))
+        st.html(f'<p class="user-copy">{design.text(event["payload"]["message"])}</p>')
     if event.get("error"):
         with st.chat_message("assistant", avatar=":material/forum:"):
             st.warning(event["error"])
@@ -247,15 +325,43 @@ def draw_event(event: dict[str, Any]) -> None:
     if not result:
         return
     with st.chat_message("assistant", avatar=":material/forum:"):
-        st.write(result["message"])
+        st.caption(
+            "SupportDeskAI"
+            + (
+                " · " + design.date_label(event["answered_at"], show_time=True)
+                if event.get("answered_at")
+                else ""
+            )
+        )
+        data = result.get("data", {})
+        payments = data.get("transactions")
+        if payments:
+            rows = "".join(
+                f'<tr><th scope="row">{design.text(design.date_label(row["created_at"]))}</th>'
+                f"<td>{design.text(row['id'])}</td><td>{design.text(design.amount(row['amount_cents'], row['currency']))}</td>"
+                f"<td>{design.text(label(row['status']))}</td></tr>"
+                for row in payments
+            )
+            st.html(
+                '<div class="ledger"><table><caption>Історія платежів</caption><thead><tr><th>Дата</th>'
+                "<th>Операція</th><th>Сума</th><th>Статус</th></tr></thead><tbody>"
+                + rows
+                + "</tbody></table></div>"
+            )
+        else:
+            st.markdown(result["message"], unsafe_allow_html=False)
         if result.get("ticket"):
             st.success(f"Передано оператору · Звернення {result['ticket']['id']}")
-            st.caption("Заявку зареєстровано. Рішення щодо повернення коштів ухвалює оператор.")
-        if result.get("sources"):
-            st.caption(
-                "Джерела: "
-                + " · ".join(source.get("title", "Довідкова стаття") for source in result["sources"])
-            )
+            if result["ticket"].get("category") == "REFUND_REQUEST":
+                st.caption("Рішення щодо повернення коштів ухвалює оператор.")
+        sources = [s["title"] for s in result.get("sources", []) if s.get("title")]
+        if "transactions" in data:
+            sources.append("Історія платежів акаунта")
+        if "subscription" in data:
+            sources.append("Дані підписки")
+        if sources:
+            tags = "".join(f"<li>{design.text(source)}</li>" for source in sources)
+            st.html(f'<aside class="citations"><strong>Джерела інформації</strong><ul>{tags}</ul></aside>')
         if event.get("delivered"):
             st.caption("✓ Ви підтвердили отримання відповіді. Статус звернення не змінився.")
         elif st.button(
@@ -281,29 +387,61 @@ def draw_event(event: dict[str, Any]) -> None:
                 st.warning(str(exc))
         if result.get("debug", {}).get("fallback_reason"):
             st.caption("Під час обробки замість моделі спрацювали резервні правила.")
-        with st.expander("Як оброблено звернення"):
-            debug = result.get("debug", {})
-            st.json(
-                {
-                    "intent": result.get("intent"),
-                    "case_status": result.get("case_status"),
-                    "requires_authentication": result.get("requires_authentication"),
-                    "confidence_hint": result.get("confidence"),
-                    **{
-                        key: debug.get(key)
-                        for key in (
-                            "classification_source",
-                            "fallback_reason",
-                            "selected_tool",
-                            "routing_decision",
-                            "execution_result",
-                        )
-                    },
-                }
+        draw_trace(result, event)
+
+
+TOPICS = [
+    ("subscription", "Підписка", "Переглянути або скасувати підписку", "subscriptions"),
+    ("payments", "Платежі", "Переглянути історію платежів", "credit_card"),
+    ("refund", "Повернення коштів", "Дізнатися про умови повернення", "assignment_return"),
+    ("technical", "Технічна допомога", "Вирішити проблему з доступом", "build"),
+]
+
+
+def welcome() -> str | None:
+    st.html('<div class="kicker">Центр підтримки</div>')
+    design.title("Чим можемо допомогти?", "Отримайте допомогу з підпискою, платежами або роботою сервісу.")
+    st.html(
+        '<div class="welcome"><i class="brand-icon" aria-hidden="true"></i><div><strong>SupportDeskAI</strong>'
+        "<p>Опишіть запит своїми словами або оберіть тему нижче.</p></div></div>"
+    )
+    with st.container(key="topics"):
+        for topic, name, caption, icon in TOPICS:
+            if st.button(
+                f"**{name}**  \n{caption}",
+                icon=f":material/{icon}:",
+                key=f"quick_{topic}",
+                use_container_width=True,
+            ):
+                st.session_state.topic = topic
+                if topic == "payments":
+                    return "Покажи мої платежі"
+                if topic == "technical":
+                    return "Не можу увійти до акаунта. Як відновити доступ?"
+    if st.session_state.topic == "subscription":
+        if st.button("Переглянути підписку"):
+            return "Який статус моєї підписки?"
+        if st.button("Як скасувати підписку?"):
+            return "Як скасувати підписку?"
+    if st.session_state.topic == "refund":
+        if st.session_state.article is None:
+            try:
+                query = urlencode({"q": "Повернення коштів", "language": "uk"})
+                articles = api("GET", f"/articles?{query}").get("articles", [])
+                st.session_state.article = next((a for a in articles if a["id"] == "refund_process"), None)
+            except ApiError as exc:
+                st.warning(str(exc))
+        article = st.session_state.article
+        if article:
+            st.html(
+                '<div class="review-reason"><h2>Умови повернення</h2>'
+                f"<p>{design.text(article['content'])}</p></div>"
             )
-            st.caption(
-                "Оцінка впевненості допомагає обрати маршрут. Ключі доступу та вміст приватних записів тут приховані."
-            )
+            st.caption("Джерело · " + article["source"])
+        else:
+            st.caption("Не вдалося отримати умови повернення.")
+            st.button("Повторити завантаження довідки")
+    return None
 
 
 def main() -> None:
@@ -312,9 +450,10 @@ def main() -> None:
     design.header("inbox", identity[:1], identity)
     initialize()
     with st.container(key="inbox_layout"):
-        left, conversation, details = st.columns([1.03, 2.5, 1.45], gap="medium")
-    with left.container(key="customer_rail"):
-        st.html('<h2 class="rail-title">Кабінет клієнта</h2>')
+        left, conversation, details = st.columns([1.05, 2.75, 1.45], gap="medium")
+    rail = left.container(key="customer_rail")
+    with rail:
+        profile = st.empty()
         st.selectbox(
             "Оберіть акаунт",
             list(PERSONAS),
@@ -322,80 +461,118 @@ def main() -> None:
             key="persona_choice",
             on_change=select_persona,
         )
-        st.caption("Навчальний сервіс. Акаунти та платежі демонстраційні.")
-        connection = st.empty()
-    with conversation:
-        design.title("Служба підтримки", "Запитайте про підписку, платіж або роботу сервісу.")
     if st.session_state.session_notice:
-        st.warning(st.session_state.session_notice)
+        conversation.warning(st.session_state.session_notice)
     if st.session_state.session_expired:
-        if st.button("Розпочати нову сесію"):
+        if conversation.button("Розпочати нову сесію"):
             st.session_state.session_expired = False
             st.rerun()
         return
 
     try:
-        health = api("GET", "/health")
-        connection.caption(f"Сервер доступний · {health.get('provider', 'configured')}")
+        checked = st.session_state.get("health_checked_at")
+        if checked is None or monotonic() - checked >= 30:
+            st.session_state.provider = api("GET", "/health")["provider"]
+            st.session_state.health_checked_at = monotonic()
         if not st.session_state.session_token:
             start_session()
         if not st.session_state.account_loaded:
-            load_account()
+            with details, st.spinner("Завантажуємо картку…"):
+                load_account()
+            if st.session_state.refresh_requested:
+                st.toast("Картку клієнта оновлено.")
+                st.session_state.refresh_requested = False
     except ApiError as exc:
+        st.session_state.pop("health_checked_at", None)
         if exc.status == 401:
             expire_session()
             st.rerun()
-        st.error(str(exc))
-        st.code("python scripts/run_demo.py", language="bash")
-        st.caption(
-            "Запустіть команду з каталогу проєкту. За окремого запуску спочатку увімкніть сервер FastAPI."
-        )
-        if st.session_state.pending_revocation:
-            st.caption(
-                "Дані попереднього акаунта прибрано. Перемикання завершиться після закриття попередньої сесії."
-            )
-        if st.button("Під’єднатися повторно"):
-            st.rerun()
+        with conversation:
+            st.error(str(exc))
+            st.code("python scripts/run_demo.py", language="bash")
+            if st.session_state.pending_revocation:
+                st.caption("Перемикання акаунта завершиться після закриття попередньої сесії.")
+            if st.button("Під’єднатися повторно"):
+                st.rerun()
         return
 
+    customer = st.session_state.customer or {}
+    full_name = customer.get("name", identity)
+    initials = "".join(part[0] for part in full_name.split()[:2])
+    profile.html(
+        f'<div class="profile"><span class="avatar">{design.text(initials)}</span>'
+        f"<div><strong>{design.text(full_name)}</strong><small>Демо</small></div></div>"
+    )
+    with rail:
+        st.button(
+            "Новий діалог",
+            icon=":material/edit_square:",
+            on_click=new_dialog,
+            use_container_width=True,
+        )
+        draw_history()
+        mode = (
+            "Деморежим · без виклику LLM" if st.session_state.provider == "mock" else "Налаштовано API моделі"
+        )
+        st.html(f'<div class="service-state"><span>Сервер доступний</span><small>{mode}</small></div>')
     with details:
         draw_account()
         draw_tickets()
-    with left:
-        st.text_input(
-            "Номер операції (за наявності)",
-            key="transaction_id_input",
-            max_chars=100,
-            help="Номер операції можна знайти в історії ваших платежів.",
-        )
-        st.checkbox("Передати оператору", key="human_request_input")
 
-    message = None
     with conversation:
-        if not st.session_state.messages:
-            with st.container(key="topics"):
-                st.html("<h2>Часті запити</h2>")
-                for question in ["Як скасувати підписку?", "Покажи мої платежі", "Як повернути кошти?"]:
-                    if st.button(question, use_container_width=True):
-                        message = question
-        for event in list(st.session_state.messages):
-            draw_event(event)
-        typed = st.chat_input("Напишіть ваше запитання", max_chars=2000)
-        message = typed or message
-    if message:
-        event_id = str(uuid4())
-        payload = {
-            "message": message,
-            "event_id": event_id,
-            "request_human": st.session_state.human_request_input,
-        }
-        if st.session_state.transaction_id_input.strip():
-            payload["transaction_id"] = st.session_state.transaction_id_input.strip()
-        event = {"id": event_id, "payload": payload, "response": None, "error": None, "delivered": False}
-        st.session_state.messages.append(event)
-        with st.spinner("Обробляємо звернення…"):
-            send_event(event)
-        st.rerun()
+        quick = None
+        if st.session_state.messages:
+            st.html('<div class="kicker">Центр підтримки</div>')
+            design.title("Ваш діалог")
+            with st.container(key="transcript", height=430, border=False):
+                for event in list(st.session_state.messages):
+                    draw_event(event)
+        else:
+            quick = welcome()
+
+        if st.session_state.pop("composer_reset", False):
+            st.session_state.transaction_id_input = ""
+            st.session_state.human_request_input = False
+        with st.container(key="composer"):
+            with st.expander("Додати номер операції", icon=":material/receipt_long:"):
+                tx_id = st.text_input(
+                    "Номер операції (за наявності)",
+                    key="transaction_id_input",
+                    max_chars=63,
+                    placeholder="tx_alex_001",
+                    help="Скопіюйте номер з історії ваших платежів.",
+                ).strip()
+            invalid = bool(tx_id and not re.fullmatch(r"tx_[a-z0-9_]{1,60}", tx_id))
+            if invalid:
+                st.warning(
+                    "Номер має починатися з tx_ та містити лише малі латинські літери, цифри або підкреслення."
+                )
+            st.toggle(
+                "Передати оператору",
+                key="human_request_input",
+                help="Застосовується до наступного повідомлення.",
+            )
+            typed = st.chat_input(
+                "Напишіть ваше запитання…", key="composer_message", max_chars=2000, disabled=invalid
+            )
+            st.caption("За потреби звернення може бути передано оператору.")
+        message = (quick or typed or "").strip()
+        if message and (quick or not invalid):
+            event_id = str(uuid4())
+            payload = {
+                "message": message,
+                "event_id": event_id,
+                "request_human": bool(typed and st.session_state.human_request_input),
+            }
+            if typed and tx_id:
+                payload["transaction_id"] = tx_id
+            event = {"id": event_id, "payload": payload, "response": None, "error": None, "delivered": False}
+            st.session_state.messages.append(event)
+            if typed:
+                st.session_state.composer_reset = True
+            with st.spinner("Обробляємо звернення…"):
+                send_event(event)
+            st.rerun()
 
 
 if __name__ == "__main__":
