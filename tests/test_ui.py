@@ -249,3 +249,56 @@ def test_reviewer_requires_explicit_key_and_can_lock(monkeypatch):
     find_button(app, "Закрити доступ").click().run()
     assert "reviewer_tickets" not in app.session_state
     assert "reviewer_key_active" not in app.session_state
+
+
+def test_dossier_navigation_tracks_ticket_identity_and_closes_payment(monkeypatch):
+    tickets = [
+        dict(
+            id=f"tkt_{idx}",
+            category="REFUND_REQUEST",
+            status="open",
+            customer_ref="usr_alex",
+            transaction_id="tx_alex_001" if idx == 0 else None,
+            created_at="2026-12-01",
+            escalation_reason="Financial review required",
+            description=f"Запит {idx}",
+        )
+        for idx in range(2)
+    ]
+
+    def reviewer_api(method, path, *, reviewer_key):
+        assert reviewer_key == "review-key"
+        if path == "/review/tickets":
+            return {"tickets": tickets.copy()}
+        assert path == "/review/tickets/tkt_0/transaction"
+        return {
+            "transaction": dict(
+                id="tx_alex_001", amount_cents=1299, currency="USD", status="paid", created_at="2026-12-01"
+            )
+        }
+
+    monkeypatch.setattr("ui.streamlit_app.api", reviewer_api)
+    app = AppTest.from_file(str(UI.parent / "pages" / "1_Human_Review.py")).run()
+    app.text_input[0].set_value("review-key")
+    find_button(app, "Відкрити чергу").click().run()
+    assert not app.exception
+    assert app.session_state["reviewer_selected"] == "tkt_0"
+    assert find_button(app, "← Попередня справа").disabled
+    find_button(app, "Переглянути операцію →").click().run()
+    assert any("12,99 USD" in el.proto.body for el in app.get("html"))
+    find_button(app, "Наступна справа →").click().run()
+    assert app.session_state["reviewer_selected"] == "tkt_1"
+    assert "reviewer_transaction_for" not in app.session_state
+    assert find_button(app, "Наступна справа →").disabled
+    tickets.reverse()
+    find_button(app, "Оновити чергу").click().run()
+    assert app.session_state["reviewer_selected"] == "tkt_1"
+    find_button(app, "← До черги").click().run()
+    app.button(key="case_tkt_0").click().run()
+    assert app.session_state["reviewer_selected"] == "tkt_0"
+    tickets.clear()
+    find_button(app, "Оновити чергу").click().run()
+    assert any("Черга порожня" in el.proto.body for el in app.get("html"))
+    find_button(app, "Закрити доступ").click().run()
+    assert not app.exception
+    assert "reviewer_tickets" not in app.session_state

@@ -2,6 +2,15 @@
 
 ## Українська версія
 
+У вкладці **Підтримка** оберіть демоакаунт Алекс і напишіть «Хочу повернути кошти за tx_alex_001». У вкладці **Розгляд звернень** введіть ключ оператора, відкрийте справу та натисніть **Переглянути операцію**, щоб побачити суму, валюту, статус і дату пов’язаного платежу. Для локального запуску з увімкненою чергою виконайте в активованому середовищі:
+
+```bash
+read -rsp "Ключ оператора для цієї демосесії: " REVIEWER_API_KEY
+echo
+export REVIEWER_API_KEY
+python scripts/run_demo.py
+```
+
 Запитайте «Що це за місце?» або «Як скасувати підписку?». Для перегляду демоплатежів та передачі звернення оператору оберіть акаунт. Відповідь на український текст і довідкові статті відображаються українською.
 
 Для Gemini задайте `GEMINI_API_KEY` або збережіть ключ у приватному файлі `.local/gemini.key` (права 0600). Команда `scripts/gemini.sh check` перевіряє 12 українських прикладів. У звіті `llm` позначає прийняту класифікацію моделі, `mock_fallback` — резервні правила після помилки. Для демонстрації запустіть `scripts/gemini.sh demo`. Типова модель — `gemini-3.1-flash-lite`. Іншу доступну модель можна вибрати через `GEMINI_MODEL`.
@@ -55,13 +64,13 @@ Run both from the project folder. `API_URL` can point the interface at another l
 | 6 | Switch to Blair; ask “How do I cancel?” | Old chat/account state is cleared; guidance follows Blair's App Store channel |
 | 7 | Ask “Show my subscription status and billing history” | Ambiguous private operations ask for clarification |
 
-The sidebar also accepts an optional transaction ID and an explicit human-support request. The collapsed **How this answer was handled** panel explains intent, tool, route, and fallback. It excludes session/receipt secrets and private record payloads.
+The customer desk also accepts an optional transaction ID and an explicit human-support request. The collapsed **How this answer was handled** panel explains intent, tool, route, and fallback. It excludes session/receipt secrets and private record payloads.
 
 Use [the timed interview script](docs/DEMO_SCRIPT.md) for a three-to-five-minute walkthrough.
 
 ## Optional human-review interface
 
-By default, the reviewer API is disabled. To enable it, set a nonempty, strong `REVIEWER_API_KEY` in the backend's environment **before** starting the application. Open **Human Review** in the Streamlit navigation, enter that same key in the password field, and click **Unlock review queue**.
+By default, the reviewer API is disabled. To enable it, set a nonempty, strong `REVIEWER_API_KEY` in the backend's environment **before** starting the application. Open **Розгляд звернень** in the top navigation, enter that same key, and click **Відкрити чергу**.
 
 The page does not read or automatically fill the key from environment variables. Customer selection does not grant reviewer access. It shows up to 100 recent tickets: customer reference, category, redacted description, linked transaction reference, status, time, and escalation reason. **Lock review queue** clears its key and cached tickets. The customer page continues to show only that customer's own ticket history.
 

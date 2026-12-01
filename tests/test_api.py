@@ -562,6 +562,24 @@ def test_reviewer_dashboard_requires_separate_credential(client, login):
     assert response.json()["tickets"] == []
 
 
+def test_review_shows_only_the_transaction_linked_to_the_case(client, login):
+    reviewer = {"X-Reviewer-Key": "test-reviewer-secret"}
+    alex = login("alex")
+    case = client.post("/tickets", headers=alex, json=ticket_payload(transaction_id="tx_alex_001")).json()[
+        "ticket"
+    ]
+    path = f"/review/tickets/{case['id']}/transaction"
+    assert client.get(path).status_code in {401, 403}
+    assert client.get(path, headers=alex).status_code in {401, 403}
+    payment = client.get(path, headers=reviewer).json()["transaction"]
+    assert payment["id"] == "tx_alex_001"
+    assert payment["currency"] == "USD" and payment["amount_cents"] == 1299
+    assert set(payment) == {"id", "currency", "amount_cents", "status", "created_at"}
+    unlinked = client.post("/tickets", headers=alex, json=ticket_payload()).json()["ticket"]
+    for case_id in [unlinked["id"], "absent"]:
+        assert client.get(f"/review/tickets/{case_id}/transaction", headers=reviewer).status_code == 404
+
+
 def test_reviewer_dashboard_fails_closed_when_unconfigured(settings):
     with TestClient(create_app(settings=replace(settings, reviewer_api_key=""))) as client:
         response = client.get("/review/tickets", headers={"X-Reviewer-Key": "anything"})

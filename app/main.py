@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -149,6 +149,20 @@ def create_app(settings: Settings | None = None, intelligence=None) -> FastAPI:
         with app.state.db.transaction() as conn:
             rows = conn.execute("SELECT * FROM tickets ORDER BY created_at DESC LIMIT 100").fetchall()
         return {"tickets": [ticket_from_row(row) for row in rows]}
+
+    @app.get("/review/tickets/{ticket_id}/transaction", dependencies=[Depends(require_reviewer)])
+    def review_linked_transaction(ticket_id: str):
+        with app.state.db.transaction() as conn:
+            row = conn.execute(
+                """SELECT tr.id, tr.amount_cents, tr.currency, tr.status, tr.created_at
+                   FROM tickets AS t JOIN transactions AS tr
+                     ON tr.id = t.transaction_id AND tr.user_id = t.user_id
+                   WHERE t.id = ?""",
+                (ticket_id,),
+            ).fetchone()
+        if row is None:
+            raise HTTPException(404, "Linked transaction unavailable")
+        return {"transaction": dict(row)}
 
     @app.get("/review/metrics", dependencies=[Depends(require_reviewer)])
     def review_metrics():
