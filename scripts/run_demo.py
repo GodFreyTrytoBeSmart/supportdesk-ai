@@ -27,6 +27,10 @@ def port_available(port):
 
 
 def main():
+    gemini_key = ROOT / ".local" / "gemini.key"
+    if not os.environ.get("LLM_PROVIDER") and (os.environ.get("GEMINI_API_KEY") or gemini_key.is_file()):
+        launcher = str(ROOT / "scripts" / "gemini.sh")
+        os.execv(launcher, [launcher, "demo"])
     if not all(port_available(port) for port in (8000, 8501)):
         print(
             "Port 8000 or 8501 is in use. Stop the existing demo first, or use the separate-process commands in README."
