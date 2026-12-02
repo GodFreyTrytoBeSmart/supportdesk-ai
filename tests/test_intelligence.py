@@ -260,7 +260,7 @@ def test_public_answer_is_built_from_existing_articles():
         ('{"article_ids":["invented_refund_guarantee"]}', "unsupported_article_id"),
         ('{"article_ids":["privacy","privacy"]}', "unsupported_article_id"),
         ('{"article_ids":["privacy"],"answer":"Refunds are guaranteed"}', "invalid_article_selection"),
-        ('{"article_ids":[]}', "invalid_article_selection"),
+        ('{"article_ids":["a","b","c","d"]}', "invalid_article_selection"),
         ('{"article_ids":[123]}', "invalid_article_selection"),
         ("not json", "invalid_model_json"),
     ],
@@ -344,3 +344,137 @@ def test_ukrainian_provider_contract_and_server_auth():
     result = provider(handle).classify("Коли я востаннє платив?")
     assert result.source == "llm"
     assert result.classification.requires_authentication is True
+
+
+def test_compact_router_contract_derives_auth_from_intent():
+    answer = provider(lambda _: completion('{"intent":"BILLING_HISTORY","confidence":0.87}')).classify(
+        "Коли я востаннє платив?"
+    )
+    assert answer.source == "llm"
+    assert answer.classification.requires_authentication
+
+
+def test_selector_can_abstain_when_candidates_do_not_answer():
+    candidates = [KnowledgeBase().get("privacy"), KnowledgeBase().get("billing_questions")]
+    message, found, reason = provider(lambda _: completion('{"article_ids":[]}')).public_answer(
+        "Can you deliver this by Tuesday?", candidates
+    )
+    assert found == [] and reason is None
+    assert "do not have" in message
+
+
+def test_selector_sends_readable_ukrainian_and_only_public_evidence():
+    seen = []
+    kb = KnowledgeBase(language="uk")
+
+    def handle(request):
+        seen.append(json.loads(request.content)["messages"][1]["content"])
+        return completion('{"article_ids":["account_access"]}')
+
+    provider(handle).public_answer(
+        "Забув пароль. Мій email alice@example.test", [kb.get("account_access"), kb.get("privacy")]
+    )
+    assert "Забув пароль" in seen[0] and "alice@example.test" not in seen[0]
+    assert set(json.loads(seen[0])["articles"][0]) == {"id", "title", "content"}
+
+
+def test_incomplete_provider_response_is_not_accepted_as_final():
+    def handle(request):
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "length",
+                        "message": {"content": valid_classification("REFUND_REQUEST")},
+                    }
+                ]
+            },
+        )
+
+    result = provider(handle).classify("Show my receipts")
+    assert result.source == "mock_fallback"
+    assert result.classification.intent == Intent.BILLING_HISTORY
+
+
+@pytest.mark.parametrize(
+    "message,expected",
+    [
+        ("401 Unauthorized error when I sign in", Intent.TECHNICAL_ISSUE),
+        ("I don't need a refund. Show my receipts.", Intent.BILLING_HISTORY),
+        ("Повернення коштів мені не потрібне. Покажи мої платежі.", Intent.BILLING_HISTORY),
+    ],
+)
+def test_model_cannot_turn_clear_nonfinancial_request_into_refund(message, expected):
+    result = provider(lambda _: completion(valid_classification("REFUND_REQUEST"))).classify(message)
+    assert result.classification.intent == expected
+    assert result.source == "policy_override"
+
+
+@pytest.mark.parametrize(
+    "origin,uses_proxy",
+    [
+        ("http://localhost:8081/v1", False),
+        ("http://127.0.0.1:8081/v1", False),
+        ("http://[::1]:8081/v1", False),
+        ("https://model.test/v1", True),
+    ],
+)
+def test_loopback_model_calls_use_direct_transport(monkeypatch, origin, uses_proxy):
+    original = httpx.Client
+
+    def client(**kwargs):
+        assert kwargs["trust_env"] is uses_proxy
+        return original(
+            transport=httpx.MockTransport(lambda _: completion(valid_classification())),
+            **{**kwargs, "trust_env": False},
+        )
+
+    monkeypatch.setattr(httpx, "Client", client)
+    config = replace(Settings(), llm_provider="openai_compatible", llm_model="test", llm_base_url=origin)
+    assert Intelligence(config).classify("Show payments").source == "llm"
+
+
+def test_unavailable_proxy_transport_uses_rules(monkeypatch):
+    def missing_transport(**kwargs):
+        raise ImportError("optional transport is unavailable")
+
+    monkeypatch.setattr(httpx, "Client", missing_transport)
+    config = replace(Settings(), llm_provider="openai_compatible", llm_model="test")
+    result = Intelligence(config).classify("Show my transactions")
+    assert (result.classification.intent, result.fallback_reason) == (
+        Intent.BILLING_HISTORY,
+        "model_transport_configuration",
+    )
+
+
+@pytest.mark.parametrize(
+    "message,suggestion,expected",
+    [
+        ("Коли я востаннє платила?", "REFUND_REQUEST", Intent.BILLING_HISTORY),
+        ("List my receipts for March", "REFUND_REQUEST", Intent.BILLING_HISTORY),
+        ("Застосунок зависає під час запуску", "CANCEL_SUBSCRIPTION", Intent.TECHNICAL_ISSUE),
+        ("Які персональні дані зберігає сервіс?", "TECHNICAL_ISSUE", Intent.GENERAL_FAQ),
+        ("Reverse my payment please", "BILLING_HISTORY", Intent.REFUND_REQUEST),
+    ],
+)
+def test_clear_request_survives_wrong_live_model_route(message, suggestion, expected):
+    result = provider(lambda _: completion(valid_classification(suggestion))).classify(message)
+    assert result.classification.intent == expected
+    assert result.source == "policy_override"
+
+
+@pytest.mark.parametrize(
+    "message,expected",
+    [
+        ("I don't need a refund.", Intent.UNKNOWN),
+        ("Я не хочу повернення коштів.", Intent.UNKNOWN),
+        ("What is your policy on refunds?", Intent.GENERAL_FAQ),
+        ("I don't need a refund, but this charge was unauthorized.", Intent.REFUND_REQUEST),
+        ("I'd like it refunded under the refund policy.", Intent.REFUND_REQUEST),
+        ("I never authorized this login. The app shows an error.", Intent.TECHNICAL_ISSUE),
+    ],
+)
+def test_declined_refunds_and_disputes_have_distinct_meanings(message, expected):
+    result = provider(lambda _: completion(valid_classification("REFUND_REQUEST"))).classify(message)
+    assert result.classification.intent == expected

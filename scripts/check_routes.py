@@ -55,6 +55,14 @@ def evaluate(intelligence, *, uk=False):
     }
 
 
+def passed(report, *, require_model=False):
+    return (
+        report["correct_actions"] == report["cases"]
+        and report["correct_intents"] == report["cases"]
+        and (not require_model or (bool(report["sources"].get("llm")) and not report["fallbacks"]))
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--configured-provider", action="store_true")
@@ -65,13 +73,7 @@ def main():
         parser.error("Configure a live provider before using --configured-provider.")
     report = evaluate(Intelligence(settings), uk=args.uk)
     print(json.dumps(report, indent=2, ensure_ascii=False))
-    if args.configured_provider and (not report["sources"].get("llm") or report["fallbacks"]):
-        return 1
-    if args.uk and (
-        report["correct_actions"] != report["cases"] or report["correct_intents"] != report["cases"]
-    ):
-        return 1
-    return 0
+    return int(not passed(report, require_model=args.configured_provider))
 
 
 if __name__ == "__main__":

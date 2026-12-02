@@ -59,3 +59,28 @@ def test_local_ai_pairs_server_and_client_key_without_regeneration(tmp_path, mon
         "assert os.environ['LLM_BASE_URL'] == 'http://127.0.0.1:8081/v1'\n"
     )
     subprocess.run([executable, "check"], check=True)
+
+
+@pytest.mark.parametrize(
+    "variation,require_model,expected",
+    [
+        ({"correct_actions": 1}, False, False),
+        ({"correct_intents": 1}, True, False),
+        ({"fallbacks": 1}, True, False),
+        ({"sources": {"mock": 2}}, True, False),
+        ({}, True, True),
+        ({"sources": {"mock": 2}}, False, True),
+    ],
+)
+def test_evaluation_requires_correct_actions_and_intents(variation, require_model, expected):
+    from scripts.check_routes import passed
+
+    report = {
+        "cases": 2,
+        "correct_actions": 2,
+        "correct_intents": 2,
+        "fallbacks": 0,
+        "sources": {"llm": 2},
+        **variation,
+    }
+    assert passed(report, require_model=require_model) is expected

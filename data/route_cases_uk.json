@@ -82,5 +82,40 @@
     "intent": "GENERAL_FAQ",
     "tool": "get_help_articles",
     "route": "public_knowledge"
+  },
+  {
+    "persona": "alex",
+    "message": "Які умови повернення коштів?",
+    "intent": "GENERAL_FAQ",
+    "tool": "get_help_articles",
+    "route": "public_knowledge"
+  },
+  {
+    "persona": "alex",
+    "message": "Я не впізнаю цей платіж",
+    "intent": "REFUND_REQUEST",
+    "tool": "create_support_ticket",
+    "route": "human_review"
+  },
+  {
+    "persona": "guest",
+    "message": "Я не підтверджувала цю транзакцію",
+    "intent": "REFUND_REQUEST",
+    "tool": "none",
+    "route": "authentication_required"
+  },
+  {
+    "persona": "alex",
+    "message": "Чи скасована моя підписка?",
+    "intent": "SUBSCRIPTION_STATUS",
+    "tool": "get_my_subscription",
+    "route": "authenticated_account_lookup"
+  },
+  {
+    "persona": "alex",
+    "message": "Коли я востаннє платив?",
+    "intent": "BILLING_HISTORY",
+    "tool": "get_my_transactions",
+    "route": "authenticated_account_lookup"
   }
 ]

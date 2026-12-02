@@ -638,3 +638,69 @@ def test_reviewer_subscription_comes_from_selected_case(client, login):
         assert set(sub) == {"plan", "status", "channel", "renewal_date"}
         assert sub["channel"] == channel
     assert client.get("/review/tickets/absent/subscription", headers=reviewer).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "What is your refund policy?",
+        "How do refunds work?",
+        "Does a human review refunds?",
+        "Які умови повернення коштів?",
+        "Чи перевіряє оператор запити на повернення коштів?",
+    ],
+)
+@pytest.mark.parametrize("persona", ["guest", "alex"])
+def test_refund_policy_is_public_and_never_creates_a_ticket(client, login, message, persona):
+    headers = login(persona)
+    answer = chat(client, message, headers=headers).json()
+    assert (answer["intent"], answer["case_status"]) == ("GENERAL_FAQ", "answered")
+    assert "refund_process" in [a["id"] for a in answer["sources"]]
+    assert not answer["requires_authentication"] and answer["ticket"] is None
+    if persona != "guest":
+        assert client.get("/me/tickets", headers=headers).json()["tickets"] == []
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Я не впізнаю цей платіж",
+        "Я не підтверджувала цю транзакцію",
+        "Які умови повернення коштів? З мене списали двічі.",
+        "Please refund my payment under your refund policy.",
+        "What is your refund policy? I want my money back.",
+    ],
+)
+def test_personal_financial_request_still_goes_to_review(client, login, message):
+    result = chat(client, message, headers=login()).json()
+    assert result["intent"] == "REFUND_REQUEST"
+    assert result["ticket"]["status"] == "open"
+
+
+@pytest.mark.parametrize("message", ["Чи скасована моя підписка?", "Is my subscription canceled?"])
+def test_canceled_status_question_uses_the_customers_subscription(client, login, message):
+    result = chat(client, message, headers=login()).json()
+    assert result["intent"] == "SUBSCRIPTION_STATUS"
+    assert result["data"]["subscription"]["channel"] == "web"
+    assert result["ticket"] is None
+
+
+@pytest.mark.parametrize(
+    "message,wants_human",
+    [
+        ("I don't need a human. Show my receipts.", False),
+        ("Оператор не потрібен. Покажи мої платежі.", False),
+        ("I need to speak to a human", True),
+        ("I'd like human support", True),
+        ("Could a support agent help me?", True),
+        ("Покличте оператора, будь ласка", True),
+        ("I don't need a refund and I want to speak to a human.", True),
+        ("Я не хочу повернення коштів і хочу поговорити з оператором.", True),
+        ("Хочу поспілкуватися з оператором", True),
+    ],
+)
+def test_human_handoff_requires_a_request_or_unresolved_issue(client, login, message, wants_human):
+    result = chat(client, message, headers=login()).json()
+    assert bool(result["ticket"]) == wants_human
+    if not wants_human:
+        assert result["debug"]["selected_tool"] == "get_my_transactions"

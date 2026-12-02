@@ -1,0 +1,129 @@
+{
+  "classification": [
+    {
+      "question": "Could you tell me when my plan runs out?",
+      "intent": "SUBSCRIPTION_STATUS"
+    },
+    {
+      "question": "Чи досі діє мій тариф?",
+      "intent": "SUBSCRIPTION_STATUS"
+    },
+    {
+      "question": "I need a list of last month’s charges.",
+      "intent": "BILLING_HISTORY"
+    },
+    {
+      "question": "Як припинити автоматичні списання?",
+      "intent": "CANCEL_SUBSCRIPTION"
+    },
+    {
+      "question": "Які правила повернення оплати?",
+      "intent": "GENERAL_FAQ"
+    },
+    {
+      "question": "I was billed for a purchase I never made.",
+      "intent": "REFUND_REQUEST"
+    },
+    {
+      "question": "My app shuts down when I open it.",
+      "intent": "TECHNICAL_ISSUE"
+    },
+    {
+      "question": "What is the capital of Croatia?",
+      "intent": "UNKNOWN"
+    }
+  ],
+  "evidence": [
+    {
+      "language": "uk",
+      "question": "Як відновити доступ до акаунта?",
+      "candidates": [
+        "billing_questions",
+        "account_access",
+        "privacy"
+      ],
+      "expected": [
+        "account_access"
+      ]
+    },
+    {
+      "language": "en",
+      "question": "Who can see my personal data?",
+      "candidates": [
+        "privacy",
+        "subscription_management",
+        "billing_questions"
+      ],
+      "expected": [
+        "privacy"
+      ]
+    },
+    {
+      "language": "uk",
+      "question": "Скільки днів триває доставка посилки?",
+      "candidates": [
+        "billing_questions",
+        "account_access",
+        "privacy"
+      ],
+      "expected": []
+    },
+    {
+      "language": "en",
+      "question": "What is the weather tomorrow?",
+      "candidates": [
+        "privacy",
+        "account_access",
+        "billing_questions"
+      ],
+      "expected": []
+    },
+    {
+      "language": "uk",
+      "question": "Оплачував через Google Play. Як тепер вимкнути підписку?",
+      "candidates": [
+        "cancel_app_store",
+        "cancel_web",
+        "cancel_google_play"
+      ],
+      "expected": [
+        "cancel_google_play"
+      ]
+    },
+    {
+      "language": "en",
+      "question": "I forgot my password. How do I regain access?",
+      "candidates": [
+        "billing_questions",
+        "troubleshooting",
+        "account_access"
+      ],
+      "expected": [
+        "account_access"
+      ]
+    },
+    {
+      "language": "en",
+      "question": "How many hours do you take to approve a refund?",
+      "candidates": [
+        "refund_process",
+        "billing_questions",
+        "privacy"
+      ],
+      "expected": []
+    },
+    {
+      "language": "en",
+      "question": "How do I sign in again and who can see my personal data?",
+      "candidates": [
+        "privacy",
+        "account_access",
+        "refund_process"
+      ],
+      "expected": [
+        "privacy",
+        "account_access"
+      ]
+    }
+  ]
+}

@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 
 import httpx
-from check_routes import evaluate
+from check_routes import evaluate, passed
 
 from app.config import Settings
 from app.intelligence import Intelligence
@@ -69,7 +69,7 @@ def main():
             indent=2,
         )
     )
-    return int(not result["sources"].get("llm") or bool(result["fallbacks"]))
+    return int(not passed(result, require_model=True))
 
 
 if __name__ == "__main__":

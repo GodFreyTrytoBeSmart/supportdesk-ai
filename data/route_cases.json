@@ -8,5 +8,9 @@
   {"persona":"alex","message":"Please refund yesterday's payment","intent":"REFUND_REQUEST","tool":"create_support_ticket","route":"human_review"},
   {"persona":"guest","message":"Please refund yesterday's payment","intent":"REFUND_REQUEST","tool":"none","route":"authentication_required"},
   {"persona":"guest","message":"Where is the closest train station?","intent":"UNKNOWN","tool":"none","route":"clarify"},
-  {"persona":"alex","message":"Show my receipts and cancel my plan","intent":"UNKNOWN","tool":"none","route":"clarify"}
+  {"persona":"alex","message":"Show my receipts and cancel my plan","intent":"UNKNOWN","tool":"none","route":"clarify"},
+  {"persona":"guest","message":"What is your refund policy?","intent":"GENERAL_FAQ","tool":"get_help_articles","route":"public_knowledge"},
+  {"persona":"alex","message":"How do refunds work?","intent":"GENERAL_FAQ","tool":"get_help_articles","route":"public_knowledge"},
+  {"persona":"alex","message":"Is my subscription canceled?","intent":"SUBSCRIPTION_STATUS","tool":"get_my_subscription","route":"authenticated_account_lookup"},
+  {"persona":"alex","message":"Does a human review refunds?","intent":"GENERAL_FAQ","tool":"get_help_articles","route":"public_knowledge"}
 ]

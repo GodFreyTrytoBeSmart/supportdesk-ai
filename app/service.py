@@ -11,6 +11,33 @@ from app.tools import SupportTools, chat_fingerprint, record_response
 from app.uk import label, money
 
 
+def requests_human(message: str) -> bool:
+    text = message.casefold().replace("’", "'")
+    # A policy question can mention an operator without asking for a handoff.
+    for clause in re.split(r"[.!?;,]|\b(?:but|and|але|і|й|та)\b", text):
+        if re.search(
+            r"\b(?:no need|don't (?:need|want)|do not (?:need|want))\b|не (?:потріб|хочу|передавай|з'єднуй)",
+            clause,
+        ):
+            continue
+        if re.fullmatch(
+            r"\s*(?:(?:a )?human(?: help| support)?|support agent|оператор[ау]?)(?: please)?\s*", clause
+        ):
+            return True
+        if re.search(
+            r"(?:speak|talk|connect|transfer|escalate|need|want|would like|i'd like|give me|request|contact|ask|reach)"
+            r"\b.{0,32}\b(?:human|(?:support )?agent|real person)\b"
+            r"|(?:can|could) (?:a |an )?(?:human|support agent) (?:help|assist) me\b"
+            r"|(?:потріб\w*|хочу|поклич\w*|переда\w*|перед[ау]й\w*|з['’]єдна\w*|зв['’]яж\w*|поговорити|поспілкуватися)"
+            r".{0,32}\bоператор\w*"
+            r"|still (?:not working|broken)|already tried|unresolved|can(?:not|'t) cancel"
+            r"|cancellation failed|no cancel button|не (?:можу|вдалося) скасувати",
+            clause,
+        ):
+            return True
+    return False
+
+
 class SupportService:
     def __init__(self, db: Database, intelligence: Intelligence):
         self.db = db
@@ -32,17 +59,7 @@ class SupportService:
             else self.intelligence.classify(request.message)
         )
         intent = result.classification.intent
-        needs_human = (
-            bool(prior)
-            or request.request_human
-            or bool(
-                re.search(
-                    r"\bhuman\b|support agent|still (?:not working|broken)|already tried|unresolved"
-                    r"|can(?:not|'t) cancel|cancellation failed|no cancel button|оператор(?:а|ом|у)?\b|не (?:можу|вдалося) скасувати",
-                    request.message.lower().replace("’", "'"),
-                )
-            )
-        )
+        needs_human = bool(prior) or request.request_human or requests_human(request.message)
         requires_auth = intent in AUTH_INTENTS or needs_human
         data, articles, ticket = {}, [], None
         case_status = "answered"
