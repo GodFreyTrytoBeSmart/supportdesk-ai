@@ -314,6 +314,11 @@ def test_dossier_navigation_tracks_ticket_identity_and_closes_payment(monkeypatc
     assert find_button(app, "← Попередня справа").disabled
     find_button(app, "Переглянути операцію →").click().run()
     assert any("12,99 USD" in el.proto.body for el in app.get("html"))
+    assert not any(b.label == "Переглянути операцію →" for b in app.button)
+    find_button(app, "Згорнути операцію").click().run()
+    assert "reviewer_payment" not in app.session_state
+    assert not any(b.label == "Згорнути операцію" for b in app.button)
+    find_button(app, "Переглянути операцію →").click().run()
     find_button(app, "Переглянути підписку").click().run()
     assert any(
         "Річний тариф" in el.proto.body and "31 грудня 2026" in el.proto.body for el in app.get("html")
@@ -372,3 +377,66 @@ def test_composer_checks_attachment_and_handoff_applies_once(monkeypatch):
     first, second = [body for _, path, body, _ in backend.calls if path == "/chat"]
     assert first["transaction_id"] == "tx_alex_001" and first["request_human"]
     assert "transaction_id" not in second and not second["request_human"]
+
+
+def test_theme_survives_page_navigation(monkeypatch):
+    app, _ = launch(monkeypatch)
+    app.radio(key="theme_inbox").set_value("Темна").run()
+    app.switch_page("pages/1_Human_Review.py").run()
+    assert app.radio(key="theme_review").value == "Темна"
+    app.radio(key="theme_review").set_value("Світла").run()
+    app.switch_page("streamlit_app.py").run()
+    assert app.radio(key="theme_inbox").value == "Світла"
+    assert not app.exception
+
+
+def test_handoff_selects_returned_case_over_previous_selection(monkeypatch):
+    backend = DemoApi()
+    tickets = [
+        dict(
+            id="tkt_old",
+            category="REFUND_REQUEST",
+            status="open",
+            created_at="2026-12-02",
+            description="Попередня справа",
+        )
+    ]
+
+    def transport(request, timeout):
+        response = backend(request, timeout)
+        if request.full_url.endswith("/chat"):
+            ticket = dict(tickets[0], id="tkt_a2625f3b99", description="Нова справа")
+            tickets.append(ticket)
+            response.payload.update(
+                ticket=ticket, message="Звернення " + ticket["id"] + " передано оператору."
+            )
+        elif request.full_url.endswith("/me/tickets"):
+            response.payload["tickets"] = tickets
+        return response
+
+    monkeypatch.setenv("API_URL", "http://127.0.0.1:8000")
+    monkeypatch.setattr("urllib.request.urlopen", transport)
+    app = AppTest.from_file(str(UI)).run()
+    app.selectbox(key="persona_choice").select("alex").run()
+    assert app.selectbox(key="history_alex").value == "tkt_old"
+    app.chat_input[0].set_value("Прошу перевірити платіж").run()
+    assert app.selectbox(key="history_alex").value == "tkt_a2625f3b99"
+    assert app.session_state["chosen_ticket"] == "tkt_a2625f3b99"
+    assert app.success[0].value == "Звернення № A2625F3B передано оператору."
+    app.selectbox(key="history_alex").select("tkt_old").run()
+    assert app.session_state["chosen_ticket"] == "tkt_old"
+
+
+def test_conversation_context_stops_at_account_answers_and_is_bounded():
+    from ui.streamlit_app import conversation_history
+
+    def event(text, model):
+        return {
+            "payload": {"message": text},
+            "response": {"message": "x" * 500, "debug": {"answer_model": model}},
+        }
+
+    events = [event("old", "qwen"), event("account", None), event("recent", "qwen")]
+    assert conversation_history(events[:2]) == []
+    assert conversation_history(events) == [{"user": "recent", "assistant": "x" * 320}]
+    assert [t["user"] for t in conversation_history(events + [event("next", "qwen")])] == ["recent", "next"]

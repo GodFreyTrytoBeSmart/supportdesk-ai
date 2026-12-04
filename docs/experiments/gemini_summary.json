@@ -1,0 +1,13 @@
+{
+  "cases": 17,
+  "correct_intents": 17,
+  "correct_actions": 17,
+  "sources": {
+    "mock_fallback": 7,
+    "policy_override": 10
+  },
+  "fallbacks": 11,
+  "fallback_reasons": {
+    "model_transport_configuration": 11
+  }
+}

@@ -12,6 +12,7 @@ class StrictModel(BaseModel):
 
 
 class Intent(StrEnum):
+    GENERAL_CHAT = "GENERAL_CHAT"
     GENERAL_FAQ = "GENERAL_FAQ"
     SUBSCRIPTION_STATUS = "SUBSCRIPTION_STATUS"
     BILLING_HISTORY = "BILLING_HISTORY"
@@ -37,11 +38,17 @@ class SessionCreate(StrictModel):
     persona: Literal["guest", "alex", "blair", "casey"]
 
 
+class ConversationTurn(StrictModel):
+    user: str = Field(min_length=1, max_length=320)
+    assistant: str = Field(min_length=1, max_length=320)
+
+
 class ChatRequest(StrictModel):
     message: str = Field(min_length=1, max_length=2000)
     event_id: UUID
     transaction_id: TransactionId | None = None
     request_human: bool = False
+    chat_history: list[ConversationTurn] = Field(default_factory=list, max_length=2)
 
 
 class TicketCreate(StrictModel):
@@ -73,6 +80,7 @@ class Source(StrictModel):
 
 
 class DebugInfo(StrictModel):
+    answer_model: str | None = None
     classification_source: str
     fallback_reason: str | None = None
     selected_tool: str
@@ -92,4 +100,6 @@ class ChatResponse(StrictModel):
     ticket: Ticket | None = None
     delivery_status: Literal["generated"] = "generated"
     debug: DebugInfo
-    case_status: Literal["answered", "needs_authentication", "needs_clarification", "escalated"]
+    case_status: Literal[
+        "answered", "needs_authentication", "needs_clarification", "escalated", "model_unavailable"
+    ]

@@ -24,7 +24,10 @@ def header(page: str, initials: str, identity: str) -> None:
     st.set_page_config(
         page_title=f"{PAGES[page][0]} · SupportDeskAI", layout="wide", initial_sidebar_state="collapsed"
     )
-    st.html("<style>" + STYLES.read_text(encoding="utf-8") + "</style>")
+    themes = {"Системна": "light dark", "Світла": "light", "Темна": "dark"}
+    theme = st.session_state.get("desk_theme", "Системна")
+    scheme = themes[theme]
+    st.html(f"<style>{STYLES.read_text(encoding='utf-8')}\n:root {{ color-scheme: {scheme}; }}</style>")
     with st.container(key="masthead"):
         brand, nav, profile = st.columns([2.4, 5, 1])
         brand.html('<div class="brand"><i class="brand-icon" aria-hidden="true"></i>SupportDeskAI</div>')
@@ -34,6 +37,13 @@ def header(page: str, initials: str, identity: str) -> None:
                     st.html(f'<span class="current-nav" aria-current="page">{name}</span>')
                 elif st.button(name, key=f"nav_{route}"):
                     st.switch_page(script)
+            with st.popover("Тема", icon=":material/contrast:"):
+                choice = st.radio(
+                    "Оформлення", list(themes), index=list(themes).index(theme), key="theme_" + page
+                )
+                if choice != theme:
+                    st.session_state.desk_theme = choice
+                    st.rerun()
         profile.html(
             f'<span class="identity" title="{text(identity)}" aria-label="{text(identity)}">{text(initials)}</span>'
         )

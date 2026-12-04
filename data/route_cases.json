@@ -7,7 +7,7 @@
   {"persona":"alex","message":"The screen keeps freezing after launch","intent":"TECHNICAL_ISSUE","tool":"get_help_articles","route":"public_knowledge"},
   {"persona":"alex","message":"Please refund yesterday's payment","intent":"REFUND_REQUEST","tool":"create_support_ticket","route":"human_review"},
   {"persona":"guest","message":"Please refund yesterday's payment","intent":"REFUND_REQUEST","tool":"none","route":"authentication_required"},
-  {"persona":"guest","message":"Where is the closest train station?","intent":"UNKNOWN","tool":"none","route":"clarify"},
+  {"persona":"guest","message":"Where is the closest train station?","intent":"GENERAL_CHAT","tool":"generate_chat_reply","route":"general_chat"},
   {"persona":"alex","message":"Show my receipts and cancel my plan","intent":"UNKNOWN","tool":"none","route":"clarify"},
   {"persona":"guest","message":"What is your refund policy?","intent":"GENERAL_FAQ","tool":"get_help_articles","route":"public_knowledge"},
   {"persona":"alex","message":"How do refunds work?","intent":"GENERAL_FAQ","tool":"get_help_articles","route":"public_knowledge"},

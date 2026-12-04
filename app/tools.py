@@ -13,8 +13,8 @@ from app.models import ChatRequest, Intent, Ticket
 
 
 def chat_fingerprint(request: ChatRequest) -> str:
-    # Include every submitted field, not the model's mutable interpretation.
-    payload = request.model_dump(mode="json", exclude={"event_id"})
+    # Only ticket inputs affect replay identity. Conversation history is used for prose.
+    payload = request.model_dump(mode="json", exclude={"event_id", "chat_history"})
     return "chat:" + hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 

@@ -4,7 +4,7 @@ import re
 
 from app.auth import AuthContext
 from app.db import Database
-from app.intelligence import ClassificationResult, Intelligence
+from app.intelligence import ClassificationResult, Intelligence, ModelFailure
 from app.knowledge import KnowledgeBase
 from app.models import AUTH_INTENTS, ChatRequest, ChatResponse, Classification, DebugInfo, Intent, Source
 from app.tools import SupportTools, chat_fingerprint, record_response
@@ -66,6 +66,7 @@ class SupportService:
         selected_tool, routing = "none", "clarify"
         fallback = result.fallback_reason
         execution = "ok"
+        answer_model = None
 
         if requires_auth and not context.user_id:
             case_status = "needs_authentication"
@@ -210,10 +211,36 @@ class SupportService:
             if uk:
                 if ticket:
                     message = f"Канал покупки не підтверджено. Звернення {ticket.id} передано оператору."
+                elif subscription and subscription["status"] == "canceled":
+                    message = (
+                        f"Підписку вже скасовано. Канал покупки: {label(subscription['channel'])}. "
+                        "Повторно скасовувати її не потрібно."
+                    )
                 else:
                     message = "\n\n".join(f"{article.title}: {article.content}" for article in articles)
-                    if subscription and subscription["status"] == "canceled":
-                        message = "Підписку вже скасовано. " + message
+        elif intent == Intent.GENERAL_CHAT:
+            selected_tool, routing = "generate_chat_reply", "general_chat"
+            try:
+                if fallback in {
+                    "model_timeout",
+                    "model_unavailable",
+                    "model_rate_limited",
+                    "model_server_error",
+                    "model_transport_configuration",
+                    "model_http_error",
+                }:
+                    raise ModelFailure(fallback)
+                message = self.intelligence.chat_reply(request.message, request.chat_history, uk)
+                execution = "model_generated"
+                answer_model = self.intelligence.settings.llm_model
+            except ModelFailure as exc:
+                execution = case_status = "model_unavailable"
+                fallback = str(exc)
+                message = (
+                    "Зараз вільна розмова з моделлю недоступна. Ви можете переглянути довідку або перевірити підписку."
+                    if uk
+                    else "General chat with the model is currently unavailable. You can still use the help center or check your subscription."
+                )
         elif intent in {Intent.GENERAL_FAQ, Intent.TECHNICAL_ISSUE}:
             selected_tool, routing = "get_help_articles", "public_knowledge"
             articles = knowledge.search(request.message)
@@ -255,6 +282,7 @@ class SupportService:
             ticket=ticket,
             case_status=case_status,
             debug=DebugInfo(
+                answer_model=answer_model,
                 classification_source=result.source,
                 fallback_reason=fallback,
                 selected_tool=selected_tool,

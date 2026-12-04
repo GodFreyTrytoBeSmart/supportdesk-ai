@@ -18,6 +18,33 @@ ensure_key() {
 }
 
 case ${1:-} in
+  start)
+    # Use this checkout's dependencies even in a new, unactivated terminal.
+    if [[ -x .venv/bin/python ]]; then export PATH="$PWD/.venv/bin:$PATH"; fi
+    python -c 'from scripts.run_demo import port_available; import sys; sys.exit(0 if all(port_available(p) for p in (8081, 8000, 8501)) else "Порт 8081, 8000 або 8501 уже зайнятий. Зупиніть попереднє демо.")'
+    ./scripts/local_ai.sh model &
+    model_pid=$!
+    demo_pid=""
+    cleanup() {
+      if [[ -n $demo_pid ]]; then kill -TERM "$demo_pid" 2>/dev/null || true; fi
+      kill -TERM "$model_pid" 2>/dev/null || true
+      wait || true
+    }
+    trap cleanup EXIT
+    trap 'exit 130' INT TERM
+    for _ in {1..120}; do
+      kill -0 "$model_pid" 2>/dev/null || { echo "Qwen завершила роботу під час запуску" >&2; exit 1; }
+      if curl --noproxy '*' -fsS --max-time 1 http://127.0.0.1:8081/health >/dev/null 2>&1; then
+        ./scripts/local_ai.sh demo &
+        demo_pid=$!
+        wait -n "$model_pid" "$demo_pid"
+        exit $?
+      fi
+      sleep 0.5
+    done
+    echo "Qwen не повідомила про готовність" >&2
+    exit 1
+    ;;
   model)
     : "${GGUF_MODEL:?Set GGUF_MODEL to the model file}"
     ensure_key "$key_file"
@@ -37,5 +64,5 @@ case ${1:-} in
     export REVIEWER_API_KEY
     exec python scripts/run_demo.py
     ;;
-  *) echo "Usage: $0 {model|check|demo}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {start|model|check|demo}" >&2; exit 2 ;;
 esac

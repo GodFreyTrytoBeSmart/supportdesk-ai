@@ -1,5 +1,7 @@
 # SupportDesk AI
 
+Курсова редакція **2026.12.4**. Протоколи цієї редакції збережено у `docs/experiments/2026-12-04/`. Для локальної Qwen потрібні llama-server та ваги Qwen2.5 1.5B Instruct у форматі GGUF. Задайте шляхи `LLAMA_SERVER` і `GGUF_MODEL` за зразком у `.env.example`, потім виконайте `./scripts/local_ai.sh start`.
+
 ## Українська версія
 
 У вкладці **Підтримка** оберіть демоакаунт Алекс і напишіть «Хочу повернути кошти за tx_alex_001». У вкладці **Розгляд звернень** введіть ключ оператора, відкрийте справу та натисніть **Переглянути операцію**, щоб побачити суму, валюту, статус і дату пов’язаного платежу. Для локального запуску з увімкненою чергою виконайте в активованому середовищі:
@@ -17,7 +19,7 @@ python scripts/run_demo.py
 
 Для Gemini задайте `GEMINI_API_KEY` або збережіть ключ у приватному файлі `.local/gemini.key` (права 0600). Команда `scripts/gemini.sh check` перевіряє 17 українських прикладів. У звіті `llm` позначає прийняту класифікацію моделі, `mock_fallback` — резервні правила після помилки. Для демонстрації запустіть `scripts/gemini.sh demo`. Типова модель — `gemini-3.1-flash-lite`. Іншу доступну модель можна вибрати через `GEMINI_MODEL`.
 
-Без мережі той самий набір перевіряється командою `python scripts/check_routes.py --uk`. Локальний профіль Qwen запускається окремо за інструкцією попереднього випуску.
+Без мережі той самий набір перевіряється командою `python scripts/check_routes.py --uk`. Локальну Qwen разом із застосунком запускає `./scripts/local_ai.sh start`. Відкрийте `http://127.0.0.1:8501`, напишіть «Скільки буде 2+2?» і перевірте поле «Модель відповіді». У вільній розмові модель бачить до двох попередніх пар реплік цього діалогу. Нова розмова, зміна демоакаунта або відповідь із даними підтримки переривають цей контекст. Якщо модель недоступна, чат повідомляє про це.
 
 Для перевірки промптів на налаштованій моделі запустіть `python scripts/check_prompts.py`. Команда перевіряє 8 класифікацій і 8 наборів довідкових джерел. У звіті видно очікуваний і фактичний результат кожного прикладу. Порівняння версій і відомі обмеження наведено у [звіті повторної перевірки](docs/PROMPT_REVIEW_UK.md).
 
@@ -82,7 +84,7 @@ This is a minimal review queue, not a real helpdesk integration. No agent notifi
 
 ## Optional real LLM
 
-The real adapter calls an OpenAI-compatible `/chat/completions` endpoint and requests JSON output. Supply a model supported by your provider; no model is silently selected for you.
+The real adapter calls an OpenAI-compatible `/chat/completions` endpoint and requests JSON for classification and evidence selection. Supply a model supported by your provider; no model is silently selected for you.
 
 ```bash
 export LLM_PROVIDER=openai_compatible
@@ -95,7 +97,7 @@ python scripts/run_demo.py
 
 For a compatible local model server, set `LLM_BASE_URL` to its local API base and `LLM_MODEL` to its served model name. Leave `LLM_API_KEY` unset only if that server does not require it. The endpoint must support Chat Completions, `response_format: {"type":"json_object"}`, and the request parameters used in `app/intelligence.py`. Compatibility must be checked with the selected server/model.
 
-The model classifies the request and may select retrieved public article IDs. Backend code still controls authorization, ticket creation, financial escalation, and final policy text. Private retrieved account records are never sent to the model. Free-text user messages receive best-effort redaction, which is not comprehensive DLP.
+The model classifies the request, may select retrieved public article IDs, and writes replies on the GENERAL_CHAT route. Backend code still controls authorization, ticket creation, financial escalation, and final policy text. Private retrieved account records are never sent to the model. Free-text user messages receive best-effort redaction, which is not comprehensive DLP.
 
 Malformed output, unsupported responses, rate limits, timeouts, and transport failures have deterministic fallbacks. A fallback response **does not prove that the configured model succeeded**; inspect the classification source and fallback reason. Automated tests verify the provider transport contract with mocks. Real Qwen2.5 1.5B GGUF inference was exercised offline through the application adapter. The loopback HTTP deployment was socket-restricted during this release check. See the [MVP verification record](docs/MVP_RELEASE_UK.md).
 
@@ -116,7 +118,7 @@ The application reads environment variables. **`.env.example` is documentation; 
 | `REVIEWER_API_KEY` | Empty | Empty disables reviewer endpoints |
 | `API_URL` | `http://127.0.0.1:8000` | Backend address used by Streamlit |
 
-A public-answer request can make separate classification and article-selection calls. Timeout and retry budgets therefore apply more than once. The UI uses a 200-second socket timeout to allow configured inference attempts; neither this nor the provider's socket timeouts is a strict whole-request deadline. The default mock path makes no model network calls.
+A public-answer or general-chat request may make a classification call followed by article selection or text generation. Timeout and retry budgets therefore apply more than once. The UI uses a 200-second socket timeout to allow configured inference attempts; neither this nor the provider's socket timeouts is a strict whole-request deadline. The default mock path makes no model network calls.
 
 ## Project structure
 
@@ -263,3 +265,12 @@ Read [the decision guide](docs/DECISIONS.md) for the reason, alternative, cost, 
 ## API reference used
 
 The configurable adapter follows the documented Chat Completions message and JSON-response interface: [official OpenAI Chat API reference](https://developers.openai.com/api/reference/resources/chat). Provider compatibility and a live inference must still be verified for the model you configure.
+
+### Відтворення результатів курсової
+
+У середовищі з установленими залежностями виконайте `python scripts/course_experiment.py`.
+Команда повторює два прогони редакції 193b04b та штатний прогін поточної версії.
+Код історичної редакції й словники містяться у `docs/experiments/193b04b.zip`.
+Діагностичні звернення та очікувані дії наведено в `data/diagnostic_cases_uk.json`.
+Усі три перевірки працюють на тимчасових базах без ключа провайдера.
+Збережений звіт із відповідями за сценаріями — `docs/experiments/course_results.json`.

@@ -1,0 +1,68 @@
+[
+  {
+    "message": "Я не прошу повернути кошти. Коли наступне списання?",
+    "intent": "SUBSCRIPTION_STATUS",
+    "status": "answered",
+    "sources": [],
+    "tickets": 0,
+    "text": "Ваша підписка активна. Канал покупки: сайт. Дата продовження: 2027-01-03.",
+    "debug": {
+      "answer_model": null,
+      "classification_source": "policy_override",
+      "fallback_reason": null,
+      "selected_tool": "get_my_subscription",
+      "routing_decision": "authenticated_account_lookup",
+      "execution_result": "ok"
+    }
+  },
+  {
+    "message": "Замість одного платежу бачу два однакові. Прошу перевірити.",
+    "intent": "REFUND_REQUEST",
+    "status": "escalated",
+    "sources": [],
+    "tickets": 1,
+    "text": "Створено заявку",
+    "debug": {
+      "answer_model": null,
+      "classification_source": "policy_override",
+      "fallback_reason": null,
+      "selected_tool": "create_support_ticket",
+      "routing_decision": "human_review",
+      "execution_result": "ticket_created"
+    }
+  },
+  {
+    "message": "Чим ви можете мені допомогти?",
+    "intent": "GENERAL_FAQ",
+    "status": "answered",
+    "sources": [
+      "about_demo"
+    ],
+    "tickets": 1,
+    "text": "Про SupportDesk AI: Це демослужба підтримки сервісу з підпискою. Я можу пояснити, як скасувати підписку, показати платежі обраного демоакаунта або передати звернення оператору. Спробуйте запитати «Як скасувати підписку?».",
+    "debug": {
+      "answer_model": null,
+      "classification_source": "policy_override",
+      "fallback_reason": null,
+      "selected_tool": "get_help_articles",
+      "routing_decision": "public_knowledge",
+      "execution_result": "ok"
+    }
+  },
+  {
+    "message": "Скільки буде 2+2?",
+    "intent": "GENERAL_CHAT",
+    "status": "model_unavailable",
+    "sources": [],
+    "tickets": 1,
+    "text": "Зараз вільна розмова з моделлю недоступна. Ви можете переглянути довідку або перевірити підписку.",
+    "debug": {
+      "answer_model": null,
+      "classification_source": "mock",
+      "fallback_reason": "model_not_configured",
+      "selected_tool": "generate_chat_reply",
+      "routing_decision": "general_chat",
+      "execution_result": "model_unavailable"
+    }
+  }
+]

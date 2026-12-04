@@ -13,6 +13,7 @@ export LLM_PROVIDER=openai_compatible LLM_TIMEOUT_SECONDS=30 LLM_MAX_ATTEMPTS=1
 python_bin="${VIRTUAL_ENV:+$VIRTUAL_ENV/bin/}python"
 [[ ! -x .venv/bin/python ]] || python_bin=.venv/bin/python
 case ${1:-check} in
+  probe) exec "$python_bin" scripts/check_routes.py --configured-provider --probe ;;
   check) exec "$python_bin" scripts/check_routes.py --configured-provider --uk ;;
   demo)
     if [[ -z ${REVIEWER_API_KEY:-} && -s .local/reviewer.key ]]; then
@@ -20,5 +21,5 @@ case ${1:-check} in
     fi
     exec "$python_bin" scripts/run_demo.py ;;
 
-  *) echo "Використання: $0 {check|demo}" >&2; exit 2 ;;
+  *) echo "Використання: $0 {probe|check|demo}" >&2; exit 2 ;;
 esac

@@ -21,7 +21,9 @@ flowchart TD
     Ticket --> Dedupe[Atomic event-id ticket deduplication]
     Dedupe --> DB
     Route -->|Missing identity| Login[Ask for demo sign-in]
-    Route -->|Unknown or ambiguous| Clarify[Ask for one supported topic]
+    Route -->|General conversation| Chat[Generate a plain-text model reply]
+    Chat --> Output
+    Route -->|Ambiguous support request| Clarify[Ask for one supported topic]
     Public --> Output[Validated response and generated receipt]
     Scoped --> Output
     Dedupe --> Output
@@ -33,6 +35,8 @@ flowchart TD
     Delivered --> DB
     Input --> Logs[Allowlisted request logs and process counters]
 ```
+
+For general conversation, the UI supplies up to two consecutive completed general-chat turns (320 characters per speaker per turn). The backend masks the messages and passes them only to the text generator. The classifier receives the current message. The UI starts fresh after a support answer, a new dialogue, or an account switch. A successful generation sets `debug.answer_model`. Model failure returns `case_status=model_unavailable`.
 
 A routine cancellation follows the known subscription channel and returns instructions. A guest receives public channel choices. If an authenticated customer's purchase channel is missing or unsupported, or the standard process fails, the workflow can create a human-review ticket. No cancellation is executed.
 

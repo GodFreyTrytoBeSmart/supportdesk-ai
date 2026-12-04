@@ -13,6 +13,7 @@ LABELS = {
     "app_store": "App Store",
     "google_play": "Google Play",
     "GENERAL_FAQ": "Довідка",
+    "GENERAL_CHAT": "Вільна розмова",
     "SUBSCRIPTION_STATUS": "Статус підписки",
     "BILLING_HISTORY": "Історія платежів",
     "CANCEL_SUBSCRIPTION": "Скасування підписки",

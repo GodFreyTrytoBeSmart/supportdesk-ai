@@ -45,3 +45,15 @@ For a three-minute version, omit the ambiguity step, shorten the diagnostics vie
 - **What did you measure?** “Automated boundary tests and a small synthetic regression set. Runtime counters expose process-local totals and mean/max latency. There is no implemented p95 metric, measured production time saving, or demonstrated production resolution rate.”
 
 If a local service is unavailable, use the interface's recovery message and restart with the documented launcher. Existing tickets remain in SQLite. State clearly which behavior you showed live and which evidence you are reading from a previous verification run.
+
+## Три сценарії для демонстрації курсової
+
+У клієнтському вікні виберіть відповідний демопрофіль. В окремому вікні відкрийте кабінет оператора, введіть ключ оператора та натисніть «Відкрити чергу». Після створення звернення натисніть «Оновити чергу» і звірте клієнта, повідомлення та категорію.
+
+| Клієнт | Дії клієнта | Що показує оператор |
+|---|---|---|
+| Алекс | Надішліть «Я не впізнаю цей платіж tx_alex_001.» | Відкрийте справу про повернення коштів і натисніть «Переглянути операцію →». Ідентифікатор має збігатися з повідомленням. Платіж на 12,99 USD має статус paid. Кошти автоматично не повертаються. |
+| Блер | Надішліть «Не можу увійти до акаунта. Як відновити доступ?». Після інструкції ввімкніть запит на допомогу людини й надішліть «Після відновлення пароля все одно не можу увійти.» | Знайдіть відкриту справу «Технічна проблема». У картці має бути друге повідомлення Блер. Перша довідкова відповідь сама по собі справи не створює. |
+| Кейсі | Запитайте «Як скасувати підписку?», потім надішліть «Не вдалося скасувати підписку в Google Play.» | Відкрийте справу «Скасування підписки» і натисніть «Переглянути підписку». У демонстраційних даних канал google_play, статус canceled, наступної дати поновлення немає. |
+
+Кінцева точка кожного сценарію — перегляд оператором відкритої справи. У поточному інтерфейсі оператор може звірити дані. Надсилання відповіді клієнту та закриття справи потребують окремої реалізації.

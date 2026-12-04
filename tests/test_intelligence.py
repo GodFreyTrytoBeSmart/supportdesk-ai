@@ -71,6 +71,7 @@ def test_financial_policy_override_never_calls_model(message):
     "message",
     [
         "Show my subscription status and billing history",
+        "Які мої підписки та фінансові дані?",
         "Show my receipts and cancel my subscription",
         "When does my plan renew and show transactions?",
     ],
@@ -294,7 +295,7 @@ def test_retrieval_is_bounded_specific_and_can_abstain():
 
 
 def test_unknown_rules_and_public_cancellation():
-    assert rule_classify("Hello").intent == Intent.UNKNOWN
+    assert rule_classify("Hello").intent == Intent.GENERAL_CHAT
     result = rule_classify("Cancel my subscription")
     assert result.intent == Intent.CANCEL_SUBSCRIPTION
     assert result.requires_authentication is False
@@ -306,7 +307,7 @@ def test_unknown_rules_and_public_cancellation():
         ("Could I see everything I was billed in March?", Intent.BILLING_HISTORY),
         ("Please stop future deductions from my account", Intent.CANCEL_SUBSCRIPTION),
         ("What if I was billed twice?", Intent.REFUND_REQUEST),
-        ("What are tax deductions?", Intent.UNKNOWN),
+        ("What are tax deductions?", Intent.GENERAL_CHAT),
         ("How do I disable auto-renewal?", Intent.CANCEL_SUBSCRIPTION),
     ],
 )
@@ -478,3 +479,15 @@ def test_clear_request_survives_wrong_live_model_route(message, suggestion, expe
 def test_declined_refunds_and_disputes_have_distinct_meanings(message, expected):
     result = provider(lambda _: completion(valid_classification("REFUND_REQUEST"))).classify(message)
     assert result.classification.intent == expected
+
+
+def test_chat_prediction_cannot_replace_recognized_billing():
+    model = provider(lambda _: completion(valid_classification("GENERAL_CHAT")))
+    result = model.classify("Покажи мої платежі")
+    assert result.classification.intent == Intent.BILLING_HISTORY
+    assert result.classification.requires_authentication
+
+
+@pytest.mark.parametrize("message", ["How do rainbows work?", "Help me write a poem"])
+def test_ordinary_questions_do_not_trigger_service_faq(message):
+    assert rule_classify(message).intent == Intent.GENERAL_CHAT

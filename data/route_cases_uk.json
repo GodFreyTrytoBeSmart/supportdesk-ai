@@ -58,9 +58,9 @@
   {
     "persona": "guest",
     "message": "Де найближчий вокзал?",
-    "intent": "UNKNOWN",
-    "tool": "none",
-    "route": "clarify"
+    "intent": "GENERAL_CHAT",
+    "tool": "generate_chat_reply",
+    "route": "general_chat"
   },
   {
     "persona": "alex",

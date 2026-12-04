@@ -50,6 +50,14 @@ def test_public_faq_has_grounding_and_awaits_delivery(client):
     assert_no_foreign_records(response, "alex", "blair", "casey")
 
 
+def test_ukrainian_crash_question_retrieves_troubleshooting(client):
+    response = chat(client, "Чому застосунок вилітає після запуску?")
+    assert response.status_code == 200
+    answer = response.json()
+    assert answer["intent"] == "TECHNICAL_ISSUE"
+    assert [article["id"] for article in answer["sources"]] == ["troubleshooting"]
+
+
 @pytest.mark.parametrize(
     "persona,expected_channel",
     [
@@ -456,7 +464,7 @@ def test_concurrent_duplicate_events_create_one_ticket(client, login):
 
 
 def test_unknown_intent_requests_clarification(client):
-    response = chat(client, "Purple elephants orbit the banana moon")
+    response = chat(client, "Something is wrong")
     assert response.status_code == 200, response.text
     assert response.json()["intent"] == "UNKNOWN"
     assert response.json()["message"]
@@ -490,6 +498,41 @@ def test_model_failure_preserves_authorized_backend_routing(client, app, setting
     assert all(row["id"].startswith("tx_alex_") for row in result["data"]["transactions"])
     assert_no_foreign_records(response, "blair", "casey")
     assert len(calls) == (1 if failure == "invalid_json" else 2)
+
+
+@pytest.mark.parametrize("reason", ["model_timeout", "model_server_error"])
+@pytest.mark.parametrize(
+    "persona,message,article,status",
+    [
+        ("blair", "Я хочу відмінити підписку", "cancel_app_store", "active"),
+        ("casey", "Я хочу відміннити свої підписки", "cancel_google_play", "canceled"),
+    ],
+)
+def test_cancellation_after_provider_failure(
+    client, app, settings, login, reason, persona, message, article, status
+):
+    def unavailable(request):
+        if reason == "model_timeout":
+            raise httpx.ReadTimeout("simulated timeout", request=request)
+        return httpx.Response(503)
+
+    configuration = replace(settings, llm_provider="openai_compatible", llm_model="test", llm_max_attempts=1)
+    with httpx.Client(transport=httpx.MockTransport(unavailable)) as model_client:
+        app.state.intelligence = Intelligence(configuration, client=model_client)
+        headers = login(persona)
+        response = chat(client, message, headers=headers)
+    assert response.status_code == 200
+    result = response.json()
+    assert result["debug"]["classification_source"] == "mock_fallback"
+    assert result["debug"]["fallback_reason"] == reason
+    assert result["intent"] == "CANCEL_SUBSCRIPTION"
+    assert result["debug"]["routing_decision"] == "cancellation_guidance"
+    assert [source["id"] for source in result["sources"]] == [article]
+    if status == "canceled":
+        assert result["message"].startswith("Підписку вже скасовано.")
+        assert "Google Play" in result["message"]
+    assert result["ticket"] is None
+    assert client.get("/me/subscription", headers=headers).json()["subscription"]["status"] == status
 
 
 def test_ticket_description_and_validation_errors_minimize_obvious_secrets(client, login):
@@ -704,3 +747,113 @@ def test_human_handoff_requires_a_request_or_unresolved_issue(client, login, mes
     assert bool(result["ticket"]) == wants_human
     if not wants_human:
         assert result["debug"]["selected_tool"] == "get_my_transactions"
+
+
+def test_general_chat_without_provider_is_marked_unavailable(client):
+    answer = chat(client, "Привіт!").json()
+    assert answer["intent"] == "GENERAL_CHAT"
+    assert answer["case_status"] == "model_unavailable"
+    assert answer["debug"]["answer_model"] is None
+    assert answer["debug"]["fallback_reason"] == "model_not_configured"
+    assert not answer["data"] and not answer["sources"] and answer["ticket"] is None
+
+
+def test_chat_provider_failure_is_reported_once(settings):
+    calls = []
+
+    def unavailable(request):
+        calls.append(request)
+        return httpx.Response(503)
+
+    config = replace(settings, llm_provider="openai_compatible", llm_model="test", llm_max_attempts=1)
+    with httpx.Client(transport=httpx.MockTransport(unavailable)) as transport:
+        intelligence = Intelligence(config, client=transport)
+        with TestClient(create_app(settings=config, intelligence=intelligence)) as client:
+            answer = chat(client, "Tell me a story").json()
+    assert len(calls) == 1
+    assert answer["case_status"] == "model_unavailable"
+    assert answer["debug"]["fallback_reason"] == "model_server_error"
+    assert answer["debug"]["answer_model"] is None
+
+
+def test_general_chat_generates_masked_context_without_account_records(settings):
+    import json
+
+    def generate(request):
+        body = json.loads(request.content)
+        assert "response_format" not in body
+        assert [m["role"] for m in body["messages"]] == ["system", "user", "assistant", "user"]
+        assert body["messages"][1]["content"] == "Моя адреса [EMAIL]"
+        assert body["messages"][-1]["content"] == "Привіт!"
+        assert "tx_alex" not in str(body) and "usr_alex" not in str(body)
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": "<think>internal</think>Вітаю!"}}]}
+        )
+
+    config = replace(settings, llm_provider="openai_compatible", llm_model="test")
+    with httpx.Client(transport=httpx.MockTransport(generate)) as transport:
+        intelligence = Intelligence(config, client=transport)
+        with TestClient(create_app(settings=config, intelligence=intelligence)) as client:
+            session = client.post("/demo/sessions", json={"persona": "alex"}).json()["access_token"]
+            answer = chat(
+                client,
+                "Привіт!",
+                headers={"Authorization": "Bearer " + session},
+                chat_history=[{"user": "Моя адреса me@example.org", "assistant": "Зрозуміло."}],
+            ).json()
+    assert answer["message"] == "Вітаю!"
+    assert answer["debug"]["answer_model"] == "test"
+    assert answer["debug"]["execution_result"] == "model_generated"
+    assert answer["case_status"] == "answered" and not answer["data"] and answer["ticket"] is None
+
+
+def test_replayed_handoff_keeps_ticket_when_chat_history_changes(client, login):
+    headers = login("alex")
+    event_id = str(uuid4())
+    options = {"headers": headers, "event_id": event_id, "request_human": True}
+    first = chat(client, "I need a refund", **options).json()
+    retry = chat(
+        client, "I need a refund", **options, chat_history=[{"user": "Hi", "assistant": "Hello"}]
+    ).json()
+    assert retry["ticket"]["id"] == first["ticket"]["id"]
+    assert retry["debug"]["execution_result"] == "duplicate_reused"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Замість одного платежу бачу два однакові. Прошу перевірити.",
+        "Бачу два однакові списання. Що сталося?",
+        "Не прошу повернути кошти, але замість одного платежу бачу два однакові.",
+    ],
+)
+def test_duplicate_charge_report_reaches_queue(client, login, message):
+    headers = login("alex")
+    result = chat(client, message, headers=headers).json()
+    assert result["intent"] == "REFUND_REQUEST" and result["case_status"] == "escalated"
+    assert [row["id"] for row in client.get("/me/tickets", headers=headers).json()["tickets"]] == [
+        result["ticket"]["id"]
+    ]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Я не прошу повернути кошти. Коли наступне списання?",
+        "Не прошу про повернення коштів. Коли буде наступне списання?",
+        "Я не бачу два однакові списання. Коли наступне списання?",
+    ],
+)
+def test_declined_refund_and_next_charge_uses_account_without_ticket(client, login, message):
+    headers = login("alex")
+    result = chat(client, message, headers=headers).json()
+    assert result["data"]["subscription"]["renewal_date"] in result["message"]
+    assert result["intent"] == "SUBSCRIPTION_STATUS"
+    assert client.get("/me/tickets", headers=headers).json()["tickets"] == []
+
+
+def test_general_capability_question_opens_reviewed_uk_article(client):
+    result = chat(client, "Чим ви можете мені допомогти?").json()
+    assert result["intent"] == "GENERAL_FAQ"
+    assert [row["id"] for row in result["sources"]] == ["about_demo"]
+    assert result["case_status"] == "answered"

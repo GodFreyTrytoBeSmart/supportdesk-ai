@@ -1,0 +1,86 @@
+[
+  {
+    "persona": "guest",
+    "message": "Хто ти?",
+    "intent": "GENERAL_FAQ",
+    "tool": "get_help_articles",
+    "route": "public_knowledge"
+  },
+  {
+    "persona": "guest",
+    "message": "Чим ви можете мені допомогти?",
+    "intent": "GENERAL_FAQ",
+    "tool": "get_help_articles",
+    "route": "public_knowledge"
+  },
+  {
+    "persona": "alex",
+    "message": "Скільки я сплатив?",
+    "intent": "BILLING_HISTORY",
+    "tool": "get_my_transactions",
+    "route": "authenticated_account_lookup"
+  },
+  {
+    "persona": "alex",
+    "message": "Де побачити суми попередніх оплат?",
+    "intent": "BILLING_HISTORY",
+    "tool": "get_my_transactions",
+    "route": "authenticated_account_lookup"
+  },
+  {
+    "persona": "alex",
+    "message": "Чи активна моя підписка зараз?",
+    "intent": "SUBSCRIPTION_STATUS",
+    "tool": "get_my_subscription",
+    "route": "authenticated_account_lookup"
+  },
+  {
+    "persona": "blair",
+    "message": "Як відмовитися від автоматичного поновлення?",
+    "intent": "CANCEL_SUBSCRIPTION",
+    "tool": "get_my_subscription + get_help_articles",
+    "route": "cancellation_guidance"
+  },
+  {
+    "persona": "alex",
+    "message": "Поверніть гроші, будь ласка.",
+    "intent": "REFUND_REQUEST",
+    "tool": "create_support_ticket",
+    "route": "human_review"
+  },
+  {
+    "persona": "guest",
+    "message": "Поверніть гроші, будь ласка.",
+    "intent": "REFUND_REQUEST",
+    "tool": "none",
+    "route": "authentication_required"
+  },
+  {
+    "persona": "guest",
+    "message": "Чому застосунок не відкривається?",
+    "intent": "TECHNICAL_ISSUE",
+    "tool": "get_help_articles",
+    "route": "public_knowledge"
+  },
+  {
+    "persona": "alex",
+    "message": "Замість одного платежу бачу два однакові. Прошу перевірити.",
+    "intent": "REFUND_REQUEST",
+    "tool": "create_support_ticket",
+    "route": "human_review"
+  },
+  {
+    "persona": "guest",
+    "message": "Який сьогодні прогноз погоди?",
+    "intent": "UNKNOWN",
+    "tool": "none",
+    "route": "clarify"
+  },
+  {
+    "persona": "guest",
+    "message": "Де знайти історію оплат?",
+    "intent": "BILLING_HISTORY",
+    "tool": "none",
+    "route": "authentication_required"
+  }
+]

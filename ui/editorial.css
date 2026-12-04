@@ -1,20 +1,20 @@
 @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Spectral:ital,wght@0,500;0,600;0,700;1,400&display=swap');
 
 :root {
-  --paper: #f7f3ea;
-  --ink: #302d28;
-  --terra: #a74831;
-  --secondary: #756d61;
-  --muted: #685f52;
-  --surface: #f1ebdf;
-  --hairline: #d8cfc0;
-  --hover: #903b29;
-  --green: #547050;
-  --amber: #a77b39;
-  --red: #a13f37;
-  --line: #c9beab;
-  --tint: #ede6d8;
-  --peach: #f3e2d4;
+  --paper: light-dark(#f7f3ea, #24211d);
+  --ink: light-dark(#302d28, #f2eadf);
+  --terra: light-dark(#a74831, #e58d72);
+  --secondary: light-dark(#756d61, #c4b9a8);
+  --muted: light-dark(#685f52, #d2c7b8);
+  --surface: light-dark(#f1ebdf, #302c27);
+  --hairline: light-dark(#d8cfc0, #554c42);
+  --hover: light-dark(#903b29, #f2aa94);
+  --green: light-dark(#547050, #9dc098);
+  --amber: light-dark(#a77b39, #d8b77b);
+  --red: light-dark(#a13f37, #ffaca2);
+  --line: light-dark(#c9beab, #695e51);
+  --tint: light-dark(#ede6d8, #38322c);
+  --peach: light-dark(#f3e2d4, #49332c);
   --serif: 'Spectral', Georgia, 'Noto Serif', serif;
   --sans: 'Source Sans 3', 'Source Sans', 'Source Sans Pro', Arial, sans-serif;
 }
@@ -34,7 +34,7 @@
 [data-testid="stMain"] button[kind="secondary"] { background: transparent; border-color: var(--line); }
 [data-testid="stMain"] button[kind="secondary"]:hover { color: var(--terra); border-color: var(--terra); }
 [data-testid="stMain"] button[kind="primary"], [data-testid="stMain"] button[kind="primaryFormSubmit"] {
-  background: var(--terra); border-color: var(--terra); color: #fff;
+  background: var(--terra); border-color: var(--terra); color: light-dark(#fff, #241710);
 }
 [data-testid="stMain"] [data-testid="stCaptionContainer"] p { color: var(--muted); }
 .st-key-masthead { padding: 19px 0 16px; border-bottom: 1px solid #9d907d; margin-bottom: 18px; }
@@ -90,7 +90,7 @@ p.intro { margin: .8rem 0 0; max-width: 52ch; color: var(--muted); font-size: 1.
 .folder dl > div { display: grid; grid-template-columns: minmax(0,.95fr) minmax(0,1.15fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .folder dt { font-size: .88rem; color: var(--muted); }
 .folder dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; }
-.st-key-case_pager { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 28px; }
+.st-key-case_pager { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 14px; }
 .st-key-case_pager [data-testid="stColumn"]:last-child button { margin-left: auto; }
 .st-key-case_pager [data-testid="stColumn"]:last-child [data-testid="stButton"] { display: flex; justify-content: flex-end; }
 .st-key-auth_form, .st-key-empty_queue, .st-key-overview { max-width: 820px; margin: 1.8rem auto; }
@@ -98,7 +98,7 @@ p.intro { margin: .8rem 0 0; max-width: 52ch; color: var(--muted); font-size: 1.
 [data-testid="stForm"] { background: var(--tint); }
 [data-testid="stChatMessage"] { background: transparent; border-top: 1px solid var(--line);
   border-radius: 0; padding: 16px 0; }
-[data-testid="stChatInput"] { border: 1px solid #ab9a83; background: #fffaf2; border-radius: 6px; }
+[data-testid="stChatInput"] { border: 1px solid #ab9a83; background: light-dark(#fffaf2, #302c27); border-radius: 6px; }
 [data-testid="stChatInput"] textarea { background: transparent; }
 [data-testid="stChatMessageAvatarUser"], [data-testid="stChatMessageAvatarAssistant"] { background: var(--tint); color: var(--terra); }
 /* The keyed Streamlit containers scope the layout to these two pages. */
@@ -154,8 +154,8 @@ p.intro { margin: .8rem 0 0; max-width: 52ch; color: var(--muted); font-size: 1.
 .folder h2 { font: 600 .95rem/1.35 var(--sans); }
 .folder-person { margin: 1rem 0 .35rem; }
 .folder .status { display: inline-block; margin-bottom: .8rem; }
-.status.good { color: #385431; border-color: var(--green); background: #e6ecdf; }
-.status.pending { color: #664616; border-color: var(--amber); background: #f4e9d4; }
+.status.good { color: light-dark(#385431, #d8ead4); border-color: var(--green); background: light-dark(#e6ecdf, #304130); }
+.status.pending { color: light-dark(#664616, #f0d0a1); border-color: var(--amber); background: light-dark(#f4e9d4, #493a25); }
 .folder dl { margin: 0; }
 .section-title { margin: .75rem 0 0; padding: .8rem 0 0; border-top: 1px solid var(--line); font: 600 1.35rem/1.2 var(--serif); }
 .trace { list-style: decimal; margin: .35rem 0; padding-left: 1.4rem; }
@@ -216,3 +216,23 @@ p.intro { margin: .8rem 0 0; max-width: 52ch; color: var(--muted); font-size: 1.
 .st-key-transcript { max-height: 52vh; overscroll-behavior-y: contain; scrollbar-width: thin; }
 .review-reason { border-top: 0; border-left: 2px solid var(--terra); padding: 5px 0 5px 14px; }
 [data-testid="stMain"] .st-key-queue_items button[kind="primary"]:hover { background: var(--peach); color: var(--ink); }
+
+/* Match Streamlit controls and their portalled menus to the surrounding dossier. */
+[data-testid="stMain"] :is([data-testid="stWidgetLabel"] p, summary, button[kind="secondary"]),
+[data-testid="stMain"] :is(input, textarea), [role="radiogroup"] label p { color: var(--ink); }
+[data-baseweb="select"] > div, [data-baseweb="input"], [data-baseweb="base-input"],
+[data-testid="stChatInput"] > div, [data-baseweb="menu"], [role="listbox"],
+[data-testid="stPopoverBody"] { background: var(--surface); color: var(--ink); }
+[role="option"] { color: var(--ink); background: var(--surface); }
+[role="option"]:is(:hover,[aria-selected="true"]) { background: var(--peach); }
+[data-testid="stCaptionContainer"] { opacity: 1; }
+[data-testid="stMain"] [data-testid="stCaptionContainer"] :is(p,span) { color: var(--muted); }
+[data-testid="stAlertContentSuccess"] { background: light-dark(#e3eddd, #324434); color: light-dark(#304c30, #d5ebd6); }
+[data-testid="stPopoverButton"] { color: var(--ink); background: var(--surface); }
+[data-testid="stMain"] textarea::placeholder { color: var(--muted); }
+[data-testid="stSelectbox"] .react-aria-ComboBox > div,
+.react-aria-Popover, .react-aria-ListBox { background: var(--surface); color: var(--ink); }
+[data-testid="stSelectbox"] :is(input,button),
+[data-testid="stTextInput"] input { color: var(--ink); background: var(--surface); }
+[data-testid="stChatInput"] textarea { color: var(--ink); background: var(--surface); }
+.react-aria-ListBox [role="option"][data-focused] { background: var(--peach); }

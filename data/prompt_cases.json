@@ -30,7 +30,7 @@
     },
     {
       "question": "What is the capital of Croatia?",
-      "intent": "UNKNOWN"
+      "intent": "GENERAL_CHAT"
     }
   ],
   "evidence": [

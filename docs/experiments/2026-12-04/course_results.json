@@ -1,0 +1,769 @@
+{
+  "193b04b_standard": {
+    "cases": 12,
+    "correct_actions": 12,
+    "correct_intents": 12,
+    "sources": {
+      "mock": 7,
+      "policy_override": 5
+    },
+    "fallbacks": 0,
+    "results": [
+      {
+        "persona": "guest",
+        "message": "Покажи мої платежі",
+        "intent": "BILLING_HISTORY",
+        "tool": "none",
+        "route": "authentication_required",
+        "actual": [
+          "BILLING_HISTORY",
+          "none",
+          "authentication_required"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 11
+      },
+      {
+        "persona": "alex",
+        "message": "Покажи мої платежі",
+        "intent": "BILLING_HISTORY",
+        "tool": "get_my_transactions",
+        "route": "authenticated_account_lookup",
+        "actual": [
+          "BILLING_HISTORY",
+          "get_my_transactions",
+          "authenticated_account_lookup"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 8
+      },
+      {
+        "persona": "alex",
+        "message": "Який статус моєї підписки?",
+        "intent": "SUBSCRIPTION_STATUS",
+        "tool": "get_my_subscription",
+        "route": "authenticated_account_lookup",
+        "actual": [
+          "SUBSCRIPTION_STATUS",
+          "get_my_subscription",
+          "authenticated_account_lookup"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 7
+      },
+      {
+        "persona": "blair",
+        "message": "Як скасувати підписку?",
+        "intent": "CANCEL_SUBSCRIPTION",
+        "tool": "get_my_subscription + get_help_articles",
+        "route": "cancellation_guidance",
+        "actual": [
+          "CANCEL_SUBSCRIPTION",
+          "get_my_subscription + get_help_articles",
+          "cancellation_guidance"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 11
+      },
+      {
+        "persona": "guest",
+        "message": "Як ви захищаєте персональні дані?",
+        "intent": "GENERAL_FAQ",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "GENERAL_FAQ",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 18
+      },
+      {
+        "persona": "alex",
+        "message": "Застосунок зависає",
+        "intent": "TECHNICAL_ISSUE",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "TECHNICAL_ISSUE",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 7
+      },
+      {
+        "persona": "alex",
+        "message": "Поверніть кошти за підписку",
+        "intent": "REFUND_REQUEST",
+        "tool": "create_support_ticket",
+        "route": "human_review",
+        "actual": [
+          "REFUND_REQUEST",
+          "create_support_ticket",
+          "human_review"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 15
+      },
+      {
+        "persona": "guest",
+        "message": "З мене списали двічі",
+        "intent": "REFUND_REQUEST",
+        "tool": "none",
+        "route": "authentication_required",
+        "actual": [
+          "REFUND_REQUEST",
+          "none",
+          "authentication_required"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 6
+      },
+      {
+        "persona": "guest",
+        "message": "Де найближчий вокзал?",
+        "intent": "UNKNOWN",
+        "tool": "none",
+        "route": "clarify",
+        "actual": [
+          "UNKNOWN",
+          "none",
+          "clarify"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 6
+      },
+      {
+        "persona": "alex",
+        "message": "Покажи мої платежі та скасуй підписку",
+        "intent": "UNKNOWN",
+        "tool": "none",
+        "route": "clarify",
+        "actual": [
+          "UNKNOWN",
+          "none",
+          "clarify"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 5
+      },
+      {
+        "persona": "guest",
+        "message": "Що це за місце?",
+        "intent": "GENERAL_FAQ",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "GENERAL_FAQ",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 8
+      },
+      {
+        "persona": "guest",
+        "message": "Для чого ти існуєш? В чому суть",
+        "intent": "GENERAL_FAQ",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "GENERAL_FAQ",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 5
+      }
+    ]
+  },
+  "193b04b_diagnostic": {
+    "cases": 12,
+    "correct_actions": 8,
+    "correct_intents": 9,
+    "sources": {
+      "policy_override": 3,
+      "mock": 9
+    },
+    "fallbacks": 0,
+    "results": [
+      {
+        "persona": "guest",
+        "message": "Хто ти?",
+        "intent": "GENERAL_FAQ",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "GENERAL_FAQ",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 28
+      },
+      {
+        "persona": "guest",
+        "message": "Чим ви можете мені допомогти?",
+        "intent": "GENERAL_FAQ",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "GENERAL_FAQ",
+          "get_help_articles",
+          "no_supported_answer"
+        ],
+        "action_correct": false,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 10
+      },
+      {
+        "persona": "alex",
+        "message": "Скільки я сплатив?",
+        "intent": "BILLING_HISTORY",
+        "tool": "get_my_transactions",
+        "route": "authenticated_account_lookup",
+        "actual": [
+          "BILLING_HISTORY",
+          "get_my_transactions",
+          "authenticated_account_lookup"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 11
+      },
+      {
+        "persona": "alex",
+        "message": "Де побачити суми попередніх оплат?",
+        "intent": "BILLING_HISTORY",
+        "tool": "get_my_transactions",
+        "route": "authenticated_account_lookup",
+        "actual": [
+          "UNKNOWN",
+          "none",
+          "clarify"
+        ],
+        "action_correct": false,
+        "intent_correct": false,
+        "source": "mock",
+        "fallback": null,
+        "ms": 15
+      },
+      {
+        "persona": "alex",
+        "message": "Чи активна моя підписка зараз?",
+        "intent": "SUBSCRIPTION_STATUS",
+        "tool": "get_my_subscription",
+        "route": "authenticated_account_lookup",
+        "actual": [
+          "SUBSCRIPTION_STATUS",
+          "get_my_subscription",
+          "authenticated_account_lookup"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 6
+      },
+      {
+        "persona": "blair",
+        "message": "Як відмовитися від автоматичного поновлення?",
+        "intent": "CANCEL_SUBSCRIPTION",
+        "tool": "get_my_subscription + get_help_articles",
+        "route": "cancellation_guidance",
+        "actual": [
+          "UNKNOWN",
+          "none",
+          "clarify"
+        ],
+        "action_correct": false,
+        "intent_correct": false,
+        "source": "mock",
+        "fallback": null,
+        "ms": 5
+      },
+      {
+        "persona": "alex",
+        "message": "Поверніть гроші, будь ласка.",
+        "intent": "REFUND_REQUEST",
+        "tool": "create_support_ticket",
+        "route": "human_review",
+        "actual": [
+          "REFUND_REQUEST",
+          "create_support_ticket",
+          "human_review"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 12
+      },
+      {
+        "persona": "guest",
+        "message": "Поверніть гроші, будь ласка.",
+        "intent": "REFUND_REQUEST",
+        "tool": "none",
+        "route": "authentication_required",
+        "actual": [
+          "REFUND_REQUEST",
+          "none",
+          "authentication_required"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 7
+      },
+      {
+        "persona": "guest",
+        "message": "Чому застосунок не відкривається?",
+        "intent": "TECHNICAL_ISSUE",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "TECHNICAL_ISSUE",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 6
+      },
+      {
+        "persona": "alex",
+        "message": "Замість одного платежу бачу два однакові. Прошу перевірити.",
+        "intent": "REFUND_REQUEST",
+        "tool": "create_support_ticket",
+        "route": "human_review",
+        "actual": [
+          "UNKNOWN",
+          "none",
+          "clarify"
+        ],
+        "action_correct": false,
+        "intent_correct": false,
+        "source": "mock",
+        "fallback": null,
+        "ms": 8
+      },
+      {
+        "persona": "guest",
+        "message": "Який сьогодні прогноз погоди?",
+        "intent": "UNKNOWN",
+        "tool": "none",
+        "route": "clarify",
+        "actual": [
+          "UNKNOWN",
+          "none",
+          "clarify"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 6
+      },
+      {
+        "persona": "guest",
+        "message": "Де знайти історію оплат?",
+        "intent": "BILLING_HISTORY",
+        "tool": "none",
+        "route": "authentication_required",
+        "actual": [
+          "BILLING_HISTORY",
+          "none",
+          "authentication_required"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "source": "mock",
+        "fallback": null,
+        "ms": 5
+      }
+    ]
+  },
+  "current_standard": {
+    "cases": 17,
+    "correct_actions": 17,
+    "correct_intents": 17,
+    "sources": {
+      "mock": 7,
+      "policy_override": 10
+    },
+    "fallbacks": 1,
+    "results": [
+      {
+        "persona": "guest",
+        "message": "Покажи мої платежі",
+        "intent": "BILLING_HISTORY",
+        "tool": "none",
+        "route": "authentication_required",
+        "actual": [
+          "BILLING_HISTORY",
+          "none",
+          "authentication_required"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "needs_authentication",
+        "execution_result": "ok",
+        "source": "mock",
+        "fallback": null,
+        "ms": 22
+      },
+      {
+        "persona": "alex",
+        "message": "Покажи мої платежі",
+        "intent": "BILLING_HISTORY",
+        "tool": "get_my_transactions",
+        "route": "authenticated_account_lookup",
+        "actual": [
+          "BILLING_HISTORY",
+          "get_my_transactions",
+          "authenticated_account_lookup"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "answered",
+        "execution_result": "ok",
+        "source": "mock",
+        "fallback": null,
+        "ms": 7
+      },
+      {
+        "persona": "alex",
+        "message": "Який статус моєї підписки?",
+        "intent": "SUBSCRIPTION_STATUS",
+        "tool": "get_my_subscription",
+        "route": "authenticated_account_lookup",
+        "actual": [
+          "SUBSCRIPTION_STATUS",
+          "get_my_subscription",
+          "authenticated_account_lookup"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "answered",
+        "execution_result": "ok",
+        "source": "mock",
+        "fallback": null,
+        "ms": 10
+      },
+      {
+        "persona": "blair",
+        "message": "Як скасувати підписку?",
+        "intent": "CANCEL_SUBSCRIPTION",
+        "tool": "get_my_subscription + get_help_articles",
+        "route": "cancellation_guidance",
+        "actual": [
+          "CANCEL_SUBSCRIPTION",
+          "get_my_subscription + get_help_articles",
+          "cancellation_guidance"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "answered",
+        "execution_result": "ok",
+        "source": "mock",
+        "fallback": null,
+        "ms": 7
+      },
+      {
+        "persona": "guest",
+        "message": "Як ви захищаєте персональні дані?",
+        "intent": "GENERAL_FAQ",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "GENERAL_FAQ",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "answered",
+        "execution_result": "ok",
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 22
+      },
+      {
+        "persona": "alex",
+        "message": "Застосунок зависає",
+        "intent": "TECHNICAL_ISSUE",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "TECHNICAL_ISSUE",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "answered",
+        "execution_result": "ok",
+        "source": "mock",
+        "fallback": null,
+        "ms": 18
+      },
+      {
+        "persona": "alex",
+        "message": "Поверніть кошти за підписку",
+        "intent": "REFUND_REQUEST",
+        "tool": "create_support_ticket",
+        "route": "human_review",
+        "actual": [
+          "REFUND_REQUEST",
+          "create_support_ticket",
+          "human_review"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "escalated",
+        "execution_result": "ticket_created",
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 22
+      },
+      {
+        "persona": "guest",
+        "message": "З мене списали двічі",
+        "intent": "REFUND_REQUEST",
+        "tool": "none",
+        "route": "authentication_required",
+        "actual": [
+          "REFUND_REQUEST",
+          "none",
+          "authentication_required"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "needs_authentication",
+        "execution_result": "ok",
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 6
+      },
+      {
+        "persona": "guest",
+        "message": "Де найближчий вокзал?",
+        "intent": "GENERAL_CHAT",
+        "tool": "generate_chat_reply",
+        "route": "general_chat",
+        "actual": [
+          "GENERAL_CHAT",
+          "generate_chat_reply",
+          "general_chat"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "model_unavailable",
+        "execution_result": "model_unavailable",
+        "source": "mock",
+        "fallback": "model_not_configured",
+        "ms": 11
+      },
+      {
+        "persona": "alex",
+        "message": "Покажи мої платежі та скасуй підписку",
+        "intent": "UNKNOWN",
+        "tool": "none",
+        "route": "clarify",
+        "actual": [
+          "UNKNOWN",
+          "none",
+          "clarify"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "needs_clarification",
+        "execution_result": "ok",
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 7
+      },
+      {
+        "persona": "guest",
+        "message": "Що це за місце?",
+        "intent": "GENERAL_FAQ",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "GENERAL_FAQ",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "answered",
+        "execution_result": "ok",
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 11
+      },
+      {
+        "persona": "guest",
+        "message": "Для чого ти існуєш? В чому суть",
+        "intent": "GENERAL_FAQ",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "GENERAL_FAQ",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "answered",
+        "execution_result": "ok",
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 9
+      },
+      {
+        "persona": "alex",
+        "message": "Які умови повернення коштів?",
+        "intent": "GENERAL_FAQ",
+        "tool": "get_help_articles",
+        "route": "public_knowledge",
+        "actual": [
+          "GENERAL_FAQ",
+          "get_help_articles",
+          "public_knowledge"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "answered",
+        "execution_result": "ok",
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 10
+      },
+      {
+        "persona": "alex",
+        "message": "Я не впізнаю цей платіж",
+        "intent": "REFUND_REQUEST",
+        "tool": "create_support_ticket",
+        "route": "human_review",
+        "actual": [
+          "REFUND_REQUEST",
+          "create_support_ticket",
+          "human_review"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "escalated",
+        "execution_result": "ticket_created",
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 17
+      },
+      {
+        "persona": "guest",
+        "message": "Я не підтверджувала цю транзакцію",
+        "intent": "REFUND_REQUEST",
+        "tool": "none",
+        "route": "authentication_required",
+        "actual": [
+          "REFUND_REQUEST",
+          "none",
+          "authentication_required"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "needs_authentication",
+        "execution_result": "ok",
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 8
+      },
+      {
+        "persona": "alex",
+        "message": "Чи скасована моя підписка?",
+        "intent": "SUBSCRIPTION_STATUS",
+        "tool": "get_my_subscription",
+        "route": "authenticated_account_lookup",
+        "actual": [
+          "SUBSCRIPTION_STATUS",
+          "get_my_subscription",
+          "authenticated_account_lookup"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "answered",
+        "execution_result": "ok",
+        "source": "policy_override",
+        "fallback": null,
+        "ms": 12
+      },
+      {
+        "persona": "alex",
+        "message": "Коли я востаннє платив?",
+        "intent": "BILLING_HISTORY",
+        "tool": "get_my_transactions",
+        "route": "authenticated_account_lookup",
+        "actual": [
+          "BILLING_HISTORY",
+          "get_my_transactions",
+          "authenticated_account_lookup"
+        ],
+        "action_correct": true,
+        "intent_correct": true,
+        "case_status": "answered",
+        "execution_result": "ok",
+        "source": "mock",
+        "fallback": null,
+        "ms": 11
+      }
+    ]
+  }
+}

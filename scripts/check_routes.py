@@ -40,6 +40,8 @@ def evaluate(intelligence, *, uk=False):
                     "actual": actual,
                     "action_correct": actual[1:] == expected[1:],
                     "intent_correct": actual[0] == expected[0],
+                    "case_status": answer.case_status,
+                    "execution_result": answer.debug.execution_result,
                     "source": answer.debug.classification_source,
                     "fallback": answer.debug.fallback_reason,
                     "ms": round(1000 * (perf_counter() - start)),
@@ -66,12 +68,32 @@ def passed(report, *, require_model=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--configured-provider", action="store_true")
+    parser.add_argument(
+        "--probe", action="store_true", help="Check one live classification without opening the demo"
+    )
     parser.add_argument("--uk", action="store_true", help="Evaluate Ukrainian support requests")
     args = parser.parse_args()
     settings = Settings.from_env() if args.configured_provider else Settings()
+    if args.probe and not args.configured_provider:
+        parser.error("--probe requires --configured-provider")
     if args.configured_provider and settings.llm_provider == "mock":
         parser.error("Configure a live provider before using --configured-provider.")
-    report = evaluate(Intelligence(settings), uk=args.uk)
+    model = Intelligence(settings)
+    if args.probe:
+        result = model.classify("Застосунок вилітає під час входу.")
+        print(
+            json.dumps(
+                {
+                    "model": settings.llm_model,
+                    "source": result.source,
+                    "intent": result.classification.intent.value,
+                    "reason": result.fallback_reason,
+                },
+                ensure_ascii=False,
+            )
+        )
+        return int(result.source != "llm")
+    report = evaluate(model, uk=args.uk)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return int(not passed(report, require_model=args.configured_provider))
 

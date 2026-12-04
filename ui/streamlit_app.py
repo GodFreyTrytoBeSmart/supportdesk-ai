@@ -31,6 +31,7 @@ PRIVATE_DEFAULTS = {
     "tickets": [],
     "transactions": [],
     "chosen_ticket": None,
+    "pending_ticket": None,
     "topic": None,
     "article": None,
     "refresh_requested": False,
@@ -191,6 +192,7 @@ def send_event(event: dict[str, Any]) -> None:
         event["delivered"] = False
         event["answered_at"] = datetime.now(timezone.utc).isoformat()
         if result.get("ticket"):
+            st.session_state.pending_ticket = result["ticket"]["id"]
             st.session_state.account_loaded = False
     except ApiError as exc:
         if exc.status == 401:
@@ -279,14 +281,28 @@ def draw_history():
 
     selected = st.session_state.chosen_ticket
     ids = list(by_id)
+    history_key = "history_" + st.session_state.customer["id"]
+    pending = st.session_state.pop("pending_ticket", None)
+    if pending in by_id:
+        st.session_state[history_key] = pending
     case_id = st.selectbox(
         "Переглянути звернення",
         ids,
         index=ids.index(selected) if selected in ids else 0,
         format_func=entry,
-        key="history_" + st.session_state.customer["id"],
+        key=history_key,
     )
     st.session_state.chosen_ticket = case_id
+
+
+def conversation_history(events: list[dict]) -> list[dict[str, str]]:
+    history = []
+    for event in reversed(events[-2:]):
+        response = event.get("response") or {}
+        if not (response.get("debug") or {}).get("answer_model"):
+            break
+        history.append({"user": event["payload"]["message"][:320], "assistant": response["message"][:320]})
+    return history[::-1]
 
 
 def draw_trace(result: dict, event: dict) -> None:
@@ -294,6 +310,8 @@ def draw_trace(result: dict, event: dict) -> None:
     rows = [
         ("Намір", result.get("intent")),
         ("Класифікатор", debug.get("classification_source")),
+        ("Модель відповіді", debug.get("answer_model")),
+        ("Причина резервної обробки", debug.get("fallback_reason")),
         ("Маршрут", debug.get("routing_decision")),
         ("Інструмент", debug.get("selected_tool")),
         ("Результат", debug.get("execution_result")),
@@ -348,12 +366,16 @@ def draw_event(event: dict[str, Any]) -> None:
                 + rows
                 + "</tbody></table></div>"
             )
-        else:
-            st.markdown(result["message"], unsafe_allow_html=False)
-        if result.get("ticket"):
-            st.success(f"Передано оператору · Звернення {result['ticket']['id']}")
+        elif ticket := result.get("ticket"):
+            message = result["message"].replace(ticket["id"], "№ " + design.short_id(ticket))
+            st.success(message, icon=":material/check_circle:")
             if result["ticket"].get("category") == "REFUND_REQUEST":
                 st.caption("Рішення щодо повернення коштів ухвалює оператор.")
+        elif model := (result.get("debug") or {}).get("answer_model"):
+            st.text(result["message"])
+            st.caption(f"Відповідь мовної моделі · {model} · без перевірки за джерелами")
+        else:
+            st.markdown(result["message"], unsafe_allow_html=False)
         sources = [s["title"] for s in result.get("sources", []) if s.get("title")]
         if "transactions" in data:
             sources.append("Історія платежів акаунта")
@@ -385,8 +407,12 @@ def draw_event(event: dict[str, Any]) -> None:
                     expire_session()
                     st.rerun()
                 st.warning(str(exc))
-        if result.get("debug", {}).get("fallback_reason"):
-            st.caption("Під час обробки замість моделі спрацювали резервні правила.")
+        debug = result.get("debug") or {}
+        if debug.get("fallback_reason"):
+            if debug.get("classification_source") == "mock_fallback":
+                st.caption("Категорію звернення визначили резервні правила.")
+            elif debug.get("routing_decision") == "public_knowledge":
+                st.caption("Для добору довідкових статей використано резервний пошук.")
         draw_trace(result, event)
 
 
@@ -400,7 +426,10 @@ TOPICS = [
 
 def welcome() -> str | None:
     st.html('<div class="kicker">Центр підтримки</div>')
-    design.title("Чим можемо допомогти?", "Отримайте допомогу з підпискою, платежами або роботою сервісу.")
+    design.title(
+        "Чим можемо допомогти?",
+        "Запитайте про підписку, платежі чи роботу сервісу або почніть розмову з моделлю.",
+    )
     st.html(
         '<div class="welcome"><i class="brand-icon" aria-hidden="true"></i><div><strong>SupportDeskAI</strong>'
         "<p>Опишіть запит своїми словами або оберіть тему нижче.</p></div></div>"
@@ -564,6 +593,8 @@ def main() -> None:
                 "event_id": event_id,
                 "request_human": bool(typed and st.session_state.human_request_input),
             }
+            if history := conversation_history(st.session_state.messages):
+                payload["chat_history"] = history
             if typed and tx_id:
                 payload["transaction_id"] = tx_id
             event = {"id": event_id, "payload": payload, "response": None, "error": None, "delivered": False}

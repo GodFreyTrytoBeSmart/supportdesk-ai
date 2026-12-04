@@ -50,7 +50,7 @@
   {
     "id": "privacy",
     "title": "Privacy and sensitive information",
-    "content": "Synthetic demo policy: only the signed-in demo customer's subscription, transactions, and tickets may be shown. The optional model receives redacted message text and public articles, never retrieved customer records. Redaction is best effort, so use synthetic information only. A request for data deletion or other privacy action needs human review; this demo does not perform that action.",
+    "content": "Synthetic demo policy: only the signed-in demo customer's subscription, transactions, and tickets may be shown. The optional model receives redacted message text and public articles, never retrieved customer records. General chat can include up to two preceding redacted chat turns. Redaction is best effort, so use synthetic information only. A request for data deletion or other privacy action needs human review; this demo does not perform that action.",
     "keywords": ["privacy", "personal data", "delete data", "data deletion", "sensitive", "protect", "collect", "information"],
     "source": "Synthetic demo policy",
     "verified_on": "2026-10-18"

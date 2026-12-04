@@ -90,10 +90,14 @@ def transaction(ticket: dict) -> None:
     if not ticket["transaction_id"]:
         return
     if st.session_state.get("reviewer_transaction_for") != ticket["id"]:
-        if st.button("Переглянути операцію →", type="primary"):
-            st.session_state.reviewer_transaction_for = ticket["id"]
-        else:
-            return
+        st.button(
+            "Переглянути операцію →",
+            type="primary",
+            on_click=st.session_state.update,
+            args=({"reviewer_transaction_for": ticket["id"]},),
+        )
+        return
+    st.button("Згорнути операцію", on_click=clear_payment)
     try:
         path = f"/review/tickets/{quote(ticket['id'], safe='')}/transaction"
         if "reviewer_payment" not in st.session_state:
@@ -118,7 +122,6 @@ def transaction(ticket: dict) -> None:
                 ("Дата", design.date_label(operation["created_at"])),
             ],
         )
-    st.button("Згорнути операцію", on_click=clear_payment)
 
 
 def subscription_details(ticket: dict) -> None:
