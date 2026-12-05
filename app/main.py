@@ -32,9 +32,7 @@ def create_app(settings: Settings | None = None, intelligence=None) -> FastAPI:
         app.state.db.initialize()
         yield
 
-    app = FastAPI(
-        title="SupportDesk AI — independent portfolio demo", version="2026.12.4", lifespan=lifespan
-    )
+    app = FastAPI(title="SupportDesk AI — independent portfolio demo", version="2026.12.4", lifespan=lifespan)
     app.state.settings = configuration
     app.state.db = Database(configuration.db_path)
     app.state.intelligence = intelligence or Intelligence(configuration)
