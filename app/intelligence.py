@@ -143,6 +143,7 @@ def _rule_result(message: str) -> ClassificationResult:
         r"\b(transactions?|invoices?|receipts?)\b|billing history|payment history|charge history"
         r"|my (?:bills?|payments?|charges?|billing)|(?:show|list|see|view).*(?:payments?|charges?)"
         r"|історі\w* (?:моїх )?(?:платеж|оплат|списан)|мої (?:платежі|оплати|транзакції)|скільки я (?:сплатив|сплатила)"
+        r"|\bсуми?\s+попередн\w*\s+(?:оплат|платеж|списан)\w*\b"
         r"|(?:everything|what|amounts?) (?:that )?i was (?:billed|charged)\b"
         r"|коли я (?:востаннє |останній раз )?(?:платив|платила|сплатив|сплатила)\b"
         r"|how much (?:did|have) i (?:pay|paid)|what (?:did|have) i (?:pay|paid)",
@@ -170,6 +171,7 @@ def _rule_result(message: str) -> ClassificationResult:
         r"|скасу(?:вати|вання|йте|й)|відписатис[ья]|вимкнути.{0,10}(?:авто)?продовження"
         r"|(?:^|[.!?;]\s*)\s*(?:(?:я )?хочу |як (?:мені )?|прошу )?"
         r"відмінн?(?:ити|іть|и)\s+(?:(?:мою|свою|мої|свої)\s+)?(?:підписк[уи]|автопродовження)\b"
+        r"|\bвідмовитис[яь]\s+від\s+(?:автоматичн\w*\s+)?(?:поновленн|продовженн)\w*\b"
         r"|\b(?:turn off|disable) (?:auto(?:matic)?[ -]?)?renewal\b"
         r"|\b(?:stop|end) (?:all )?(?:future|recurring) (?:deductions|payments|charges)\b",
         text,

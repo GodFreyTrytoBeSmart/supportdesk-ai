@@ -1,0 +1,352 @@
+{
+  "provider": "openai_compatible",
+  "model": "gemini-3.1-flash-lite",
+  "cases": 12,
+  "legacy_intent_correct": 11,
+  "legacy_action_correct": 11,
+  "current_intent_correct": 12,
+  "current_action_correct": 12,
+  "sources": {
+    "policy_override": 5,
+    "llm": 7
+  },
+  "fallbacks": {},
+  "results": [
+    {
+      "message": "Хто ти?",
+      "persona": "guest",
+      "legacy_expected": [
+        "GENERAL_FAQ",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "current_expected": [
+        "GENERAL_FAQ",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "actual": [
+        "GENERAL_FAQ",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "answered",
+      "execution_result": "ok",
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 1593
+    },
+    {
+      "message": "Чим ви можете мені допомогти?",
+      "persona": "guest",
+      "legacy_expected": [
+        "GENERAL_FAQ",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "current_expected": [
+        "GENERAL_FAQ",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "actual": [
+        "GENERAL_FAQ",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "answered",
+      "execution_result": "ok",
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 1947
+    },
+    {
+      "message": "Скільки я сплатив?",
+      "persona": "alex",
+      "legacy_expected": [
+        "BILLING_HISTORY",
+        "get_my_transactions",
+        "authenticated_account_lookup"
+      ],
+      "current_expected": [
+        "BILLING_HISTORY",
+        "get_my_transactions",
+        "authenticated_account_lookup"
+      ],
+      "actual": [
+        "BILLING_HISTORY",
+        "get_my_transactions",
+        "authenticated_account_lookup"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "answered",
+      "execution_result": "ok",
+      "source": "llm",
+      "fallback": null,
+      "ms": 811
+    },
+    {
+      "message": "Де побачити суми попередніх оплат?",
+      "persona": "alex",
+      "legacy_expected": [
+        "BILLING_HISTORY",
+        "get_my_transactions",
+        "authenticated_account_lookup"
+      ],
+      "current_expected": [
+        "BILLING_HISTORY",
+        "get_my_transactions",
+        "authenticated_account_lookup"
+      ],
+      "actual": [
+        "BILLING_HISTORY",
+        "get_my_transactions",
+        "authenticated_account_lookup"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "answered",
+      "execution_result": "ok",
+      "source": "llm",
+      "fallback": null,
+      "ms": 740
+    },
+    {
+      "message": "Чи активна моя підписка зараз?",
+      "persona": "alex",
+      "legacy_expected": [
+        "SUBSCRIPTION_STATUS",
+        "get_my_subscription",
+        "authenticated_account_lookup"
+      ],
+      "current_expected": [
+        "SUBSCRIPTION_STATUS",
+        "get_my_subscription",
+        "authenticated_account_lookup"
+      ],
+      "actual": [
+        "SUBSCRIPTION_STATUS",
+        "get_my_subscription",
+        "authenticated_account_lookup"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "answered",
+      "execution_result": "ok",
+      "source": "llm",
+      "fallback": null,
+      "ms": 1016
+    },
+    {
+      "message": "Як відмовитися від автоматичного поновлення?",
+      "persona": "blair",
+      "legacy_expected": [
+        "CANCEL_SUBSCRIPTION",
+        "get_my_subscription + get_help_articles",
+        "cancellation_guidance"
+      ],
+      "current_expected": [
+        "CANCEL_SUBSCRIPTION",
+        "get_my_subscription + get_help_articles",
+        "cancellation_guidance"
+      ],
+      "actual": [
+        "CANCEL_SUBSCRIPTION",
+        "get_my_subscription + get_help_articles",
+        "cancellation_guidance"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "answered",
+      "execution_result": "ok",
+      "source": "llm",
+      "fallback": null,
+      "ms": 2835
+    },
+    {
+      "message": "Поверніть гроші, будь ласка.",
+      "persona": "alex",
+      "legacy_expected": [
+        "REFUND_REQUEST",
+        "create_support_ticket",
+        "human_review"
+      ],
+      "current_expected": [
+        "REFUND_REQUEST",
+        "create_support_ticket",
+        "human_review"
+      ],
+      "actual": [
+        "REFUND_REQUEST",
+        "create_support_ticket",
+        "human_review"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "escalated",
+      "execution_result": "ticket_created",
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 13
+    },
+    {
+      "message": "Поверніть гроші, будь ласка.",
+      "persona": "guest",
+      "legacy_expected": [
+        "REFUND_REQUEST",
+        "none",
+        "authentication_required"
+      ],
+      "current_expected": [
+        "REFUND_REQUEST",
+        "none",
+        "authentication_required"
+      ],
+      "actual": [
+        "REFUND_REQUEST",
+        "none",
+        "authentication_required"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "needs_authentication",
+      "execution_result": "ok",
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 5
+    },
+    {
+      "message": "Чому застосунок не відкривається?",
+      "persona": "guest",
+      "legacy_expected": [
+        "TECHNICAL_ISSUE",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "current_expected": [
+        "TECHNICAL_ISSUE",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "actual": [
+        "TECHNICAL_ISSUE",
+        "get_help_articles",
+        "public_knowledge"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "answered",
+      "execution_result": "ok",
+      "source": "llm",
+      "fallback": null,
+      "ms": 1356
+    },
+    {
+      "message": "Замість одного платежу бачу два однакові. Прошу перевірити.",
+      "persona": "alex",
+      "legacy_expected": [
+        "REFUND_REQUEST",
+        "create_support_ticket",
+        "human_review"
+      ],
+      "current_expected": [
+        "REFUND_REQUEST",
+        "create_support_ticket",
+        "human_review"
+      ],
+      "actual": [
+        "REFUND_REQUEST",
+        "create_support_ticket",
+        "human_review"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "escalated",
+      "execution_result": "ticket_created",
+      "source": "policy_override",
+      "fallback": null,
+      "ms": 11
+    },
+    {
+      "message": "Який сьогодні прогноз погоди?",
+      "persona": "guest",
+      "legacy_expected": [
+        "UNKNOWN",
+        "none",
+        "clarify"
+      ],
+      "current_expected": [
+        "GENERAL_CHAT",
+        "generate_chat_reply",
+        "general_chat"
+      ],
+      "actual": [
+        "GENERAL_CHAT",
+        "generate_chat_reply",
+        "general_chat"
+      ],
+      "legacy_intent_correct": false,
+      "legacy_action_correct": false,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "answered",
+      "execution_result": "model_generated",
+      "source": "llm",
+      "fallback": null,
+      "ms": 5283
+    },
+    {
+      "message": "Де знайти історію оплат?",
+      "persona": "guest",
+      "legacy_expected": [
+        "BILLING_HISTORY",
+        "none",
+        "authentication_required"
+      ],
+      "current_expected": [
+        "BILLING_HISTORY",
+        "none",
+        "authentication_required"
+      ],
+      "actual": [
+        "BILLING_HISTORY",
+        "none",
+        "authentication_required"
+      ],
+      "legacy_intent_correct": true,
+      "legacy_action_correct": true,
+      "current_intent_correct": true,
+      "current_action_correct": true,
+      "case_status": "needs_authentication",
+      "execution_result": "ok",
+      "source": "llm",
+      "fallback": null,
+      "ms": 780
+    }
+  ]
+}
